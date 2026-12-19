@@ -1,1 +1,86 @@
-# placeholder
+# Gizlilik politikası
+
+Son güncelleme: 19 Aralık 2026
+
+Bu politika, Köprü uygulamasının hangi bilgileri nerede tuttuğunu, hangi bilgilerin telefonunuzdan çıktığını ve bu bilgilerin kime gittiğini anlatır. Köprü'yü Semih Uzunoğlu geliştirdi ve kodu açık kaynak olarak yayımlandı. Burada yazılanları kaynak koduna bakarak doğrulayabilirsiniz.
+
+## Kısaca
+
+- Köprü'nün sunucusu yoktur. Uygulama, geliştiriciye ya da başka bir yere sizinle ilgili hiçbir bilgi göndermez.
+- Uygulamada reklam, kullanım istatistiği toplayan araç ya da takip sistemi yoktur.
+- Sohbetleriniz yalnızca telefonunuzda saklanır.
+- API anahtarlarınız telefonda şifreli olarak tutulur.
+- Mesajlarınız telefonunuzdan doğrudan sizin seçtiğiniz yapay zekâ servisine gider. O servisin kendi gizlilik politikası geçerlidir.
+
+## Telefonda saklanan bilgiler
+
+Köprü aşağıdaki bilgileri telefonun uygulamaya ayrılan özel alanında saklar. Bu alana diğer uygulamalar erişemez.
+
+- Sohbetler: Mesajlarınız, yanıtlar, sohbet adları, sabitleme bilgisi ve her sohbet için seçtiğiniz model.
+- Eklenen dosyalar: Bir mesaja eklediğiniz dosyaların uygulamanın okuduğu kopyaları. Resimler küçültülmüş olarak, zip ve ofis belgelerinin içindeki yazılar metin olarak saklanır. Sohbeti sildiğinizde bu kopyalar da silinir.
+- Sağlayıcı bilgileri: Sağlayıcı adresleri, özel sağlayıcı adları ve servislerden alınan model listeleri.
+- API anahtarları: Şifreli olarak saklanır. Ayrıntısı aşağıda.
+- Ayarlar: Dil, tema, yazı boyutu, varsayılan model, yedek model sırası, Talimatlarım metni ve diğer tercihler.
+
+Bu bilgiler uygulamayı silene ya da uygulama içinden silene kadar telefonda kalır.
+
+## API anahtarlarının korunması
+
+API anahtarları, telefonun Android Keystore adlı güvenli anahtar deposunda üretilen bir anahtarla AES-256 yöntemiyle şifrelenir. Şifreleme anahtarı telefondan dışarı çıkarılamaz. Anahtarlarınız ekranda gösterilmez, yalnızca kayıtlı olup olmadıkları yazar.
+
+Android'in kendi bulut yedeği API anahtarlarını kapsamaz. Telefonlar arası aktarımda da anahtarlar taşınmaz. Uygulama içi yedek dosyasında anahtarların yer alması için sizin bir parola belirlemeniz gerekir; bu durumda anahtarlar o parolayla şifrelenir.
+
+## Telefonunuzdan çıkan bilgiler
+
+Köprü yalnızca sizin bir işlem yapmanız üzerine internete bağlanır. Bağlantılar şunlardır:
+
+- Mesaj gönderdiğinizde: Mesajınız, sohbetin önceki mesajları, eklediğiniz dosyaların içeriği ve doluysa Talimatlarım metni, seçtiğiniz servise gönderilir. Yedek model sırası devreye girerse aynı içerik sıradaki servise gönderilir.
+- Model listesini yenilediğinizde ya da Bağlantıyı dene'ye bastığınızda: Servise API anahtarınızla birlikte model listesi isteği gönderilir.
+- Özet istediğinizde: Sohbetin içeriği özet çıkarılması için seçili servise gönderilir.
+- Web araması açıkken: Servis, sizin mesajınıza göre internette arama yapabilir. Aramayı servis yapar, Köprü yapmaz.
+
+Bu bağlantılar şifreli HTTPS ile yapılır. Özel sağlayıcı eklerken http ile başlayan bir adres yazarsanız bağlantı şifresiz olur; bunu yalnızca kendi ağınızdaki sunucular için kullanın.
+
+Köprü bu bağlantıların hiçbirinde araya başka bir sunucu koymaz. İçerik telefonunuzdan doğrudan servise gider.
+
+## Yapay zekâ servisleri
+
+Mesajlarınızı aldıktan sonra ne olacağına servis karar verir. Servisler, gönderdiklerinizi kendi politikalarına göre saklayabilir, inceleyebilir ya da hizmetlerini geliştirmek için kullanabilir. Bu konuda kendi hesap ayarlarınızda seçenek sunan servisler vardır.
+
+Kullandığınız her servisin gizlilik politikasını ve kullanım koşullarını okumanızı öneririz. Özellikle ücretsiz modellerde bazı servisler gönderilen içeriği eğitim için kullanabilir. Kişisel sağlık bilgisi, kimlik numarası, şifre ya da banka bilgisi gibi hassas bilgileri yapay zekâ servislerine göndermeden önce bunu göz önünde bulundurun.
+
+Köprü servislerin bilgilerinizi nasıl işlediğini denetleyemez ve bundan sorumlu tutulamaz.
+
+## Kullanılan izinler
+
+- İnternet: Seçtiğiniz servislere bağlanmak için.
+- Titreşim: Yanıt yazılırken titreşimle haber verme ayarı için.
+
+Köprü mikrofon izni istemez. Dikte düğmesi, telefonunuzun ses tanıma hizmetini açar. Konuşmanız o hizmet tarafından yazıya çevrilir ve Köprü'ye yalnızca yazı olarak gelir. Ses tanıma hizmetinin sesinizi nasıl işlediği o hizmetin politikasına bağlıdır. Klavyenizin mikrofonunu kullandığınızda da durum aynıdır.
+
+Dosya ekleme ve kaydetme işlemleri Android'in kendi dosya seçme ekranıyla yapılır. Köprü yalnızca sizin seçtiğiniz dosyaya erişir, telefonunuzdaki diğer dosyaları göremez.
+
+## Paylaşım ve pano
+
+Kopyala düğmesi metni telefonun panosuna alır. Panodaki metne, telefonunuzun ayarlarına göre diğer uygulamalar erişebilir. Paylaş düğmesi metni sizin seçtiğiniz uygulamaya gönderir.
+
+## Yedek dosyası
+
+Yedek dosyası oluşturduğunuzda ayarlarınız, sağlayıcı adresleriniz ve sohbetleriniz tek bir dosyaya yazılır. Dosyayı nereye kaydedeceğinizi siz seçersiniz. Bu dosyadaki sohbetler şifrelenmez; dosyayı kime verdiğinize ve nerede sakladığınıza dikkat edin. API anahtarları yalnızca parola belirlediğinizde ve o parolayla şifrelenmiş olarak yedeğe girer.
+
+## Çocuklar
+
+Köprü çocuklara yönelik değildir. Yapay zekâ servislerinin çoğu kullanıcılarında yaş sınırı arar. Servislerin yaş koşullarına uymak kullanıcının sorumluluğundadır.
+
+## Bilgilerinizi silmek
+
+- Tek bir sohbeti, sohbet listesindeki Diğer seçenekler menüsünden silebilirsiniz.
+- Bütün sohbetleri Ayarlar'daki Tüm sohbetleri sil düğmesiyle silebilirsiniz.
+- Bir sağlayıcının anahtarını o sağlayıcının ekranındaki Anahtarı sil düğmesiyle silebilirsiniz.
+- Uygulamayı kaldırdığınızda telefonda tuttuğu bütün bilgiler silinir.
+
+Servislere daha önce gönderilmiş içerik Köprü üzerinden silinemez. Bunun için ilgili servisin kendi ayarlarını ya da destek kanalını kullanmanız gerekir.
+
+## Politikadaki değişiklikler
+
+Uygulamanın bilgi işleme biçimi değişirse bu politika güncellenir ve güncel hâli uygulamanın içinde yer alır. Sayfanın başındaki tarih son güncellemeyi gösterir.

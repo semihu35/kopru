@@ -339,7 +339,7 @@ object Api {
         val body = JSONObject().put("contents", contents)
         if (!r.system.isNullOrBlank()) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", r.system))))
         if (r.webSearch) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
-        if (model.contains("2.5") || model.contains("thinking") || model.contains("-3")) {
+        if (model.startsWith("gemini-2.5") || model.startsWith("gemini-3")) {
             body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("includeThoughts", true)))
         }
         val resp = post("$base/models/$model:streamGenerateContent?alt=sse", mapOf("x-goog-api-key" to key), body, holder)

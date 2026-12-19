@@ -1,1 +1,243 @@
-# placeholder
+# Yardım
+
+Bu yardımı Semih Uzunoğlu hazırladı. Uygulama geliştikçe yardım da güncellenir.
+
+Her bölüm başlığı bir düğmedir. Başlığa çift dokunduğunuzda bölüm açılır, bir daha dokunduğunuzda kapanır. Ekran okuyucunuz başlığın açık mı kapalı mı olduğunu söyler. Başlıklar arasında başlık gezinmesiyle hızlıca atlayabilirsiniz.
+
+## İlk adımlar
+
+Köprü, yapay zekâ servislerine kendi API anahtarınızla bağlanmanızı sağlar. Uygulamanın kendine ait bir sunucusu yoktur. Mesajlarınız telefonunuzdan doğrudan seçtiğiniz servise gider.
+
+Başlamak için şu sırayı izleyin:
+
+- Kullanmak istediğiniz servisin sitesinden bir API anahtarı alın.
+- Ayarlar'da Sağlayıcılar'ı açın, servisi seçin ve anahtarı API anahtarı kutusuna yazın ya da yapıştırın.
+- Kaydet'e, ardından Bağlantıyı dene'ye basın. Bağlantı başarılı olursa servisin modelleri listelenir.
+- Ayarlar'a dönüp Varsayılan model düğmesinden bir model seçin.
+- Ana ekranda Yeni sohbet'e basın, mesajınızı yazıp Gönder'e basın.
+
+Anahtarı girmeden önce sohbet açabilirsiniz ama mesaj gönderemezsiniz. Böyle bir durumda uygulama sizi sağlayıcılara yönlendirir.
+
+## Ana ekran
+
+Ana ekranın en üstünde Yeni sohbet düğmesi vardır. Altında Ayarlar, Yardım, Hakkında ve Gizlilik politikası düğmeleri bulunur.
+
+Bunların altındaki arama kutusuna yazdığınızda sohbetler süzülür. Arama, sohbet başlıklarında ve mesajların içinde yapılır. Türkçe karakterlere takılmaz; ş yerine s, ı yerine i yazsanız da sonuç bulunur. Kaç sohbet bulunduğu ekran okuyucuya söylenir.
+
+Aramanın altında sohbet listesi yer alır. Her satırda sohbetin adı ve son kullanıldığı tarih okunur. Sabitlenmiş sohbetler en üstte durur. Satıra çift dokunduğunuzda sohbet açılır. Satırın yanındaki Diğer seçenekler düğmesiyle sohbeti sabitleyebilir, yeniden adlandırabilir ya da silebilirsiniz. Aynı menü satıra uzun basınca da açılır.
+
+## Sağlayıcılar ve API anahtarları
+
+Sağlayıcı, yapay zekâ modellerini sunan servistir. Köprü'de şu sağlayıcılar hazır gelir: EVREN, OpenRouter, Claude, Gemini, ChatGPT, DeepSeek, Mistral, Groq, Grok ve Cerebras. Bunlara ek olarak istediğiniz kadar özel sağlayıcı ekleyebilirsiniz.
+
+Sağlayıcılar ekranındaki her düğme, sağlayıcının adını ve durumunu söyler: hazır, anahtar girilmedi ya da adres girilmedi. Bir sağlayıcıyı açtığınızda şunları bulursunuz:
+
+- Adres kutusu: Servisin bağlantı adresi. Hazır sağlayıcılarda doğru adres zaten yazılıdır. Değiştirdiyseniz Varsayılan adrese dön düğmesiyle geri alabilirsiniz.
+- API anahtarı kutusu: Anahtar burada yazdığınız sırada gizlenir. Yazdığınızı duymak ya da görmek isterseniz Yazdığım anahtarı göster anahtarını açın.
+- Anahtarı panodan yapıştır: Kopyaladığınız anahtarı tek dokunuşla kutuya koyar.
+- Kaydet: Adresi ve anahtarı kaydeder. Kaydedilen anahtar kutuda görünmez, kutunun altında anahtarın kayıtlı olduğu yazar. Yeni bir anahtar yazıp kaydederseniz eskisinin yerine geçer.
+- Bağlantıyı dene: Anahtarla servise bağlanır ve model listesini alır. Sonuç ekran okuyucuya söylenir.
+- Anahtarı sil: Kayıtlı anahtarı telefondan siler.
+
+Anahtar almak için genel yol şudur: servisin sitesine üye olun, hesap ayarlarında API ya da API keys bölümünü bulun, yeni bir anahtar oluşturup kopyalayın. Bazı servisler ücretsiz kullanım hakkı verir, bazıları bakiye yüklemenizi ister.
+
+- EVREN: Anahtarı ve adresi e-Devlet üzerinden açılan EVREN panelinde bulursunuz. EVREN'in adresi herkese açık yayımlanmadığı için adres kutusu boş gelir. Paneldeki adresi kutuya yazmanız yeterlidir.
+- OpenRouter: Tek anahtarla yüzlerce modele ulaşırsınız. Adının sonunda free yazan modeller ücretsizdir.
+- Claude: Anahtar Anthropic'in geliştirici konsolundan alınır.
+- Gemini: Anahtar Google AI Studio'dan alınır.
+- ChatGPT: Anahtar OpenAI'ın geliştirici platformundan alınır. ChatGPT aboneliği API kullanımını kapsamaz, API için ayrı bakiye gerekir.
+- DeepSeek, Mistral, Groq, Grok ve Cerebras: Anahtarlar her servisin kendi geliştirici sayfasından alınır.
+
+## Özel sağlayıcı
+
+Listede olmayan bir servisi kullanmak için Sağlayıcılar ekranındaki Özel sağlayıcı ekle düğmesine basın. Önce servise bir ad verirsiniz, sonra adresini ve anahtarını girersiniz.
+
+Özel sağlayıcı, OpenAI API'si ile aynı biçimde çalışan servisler içindir. Birçok servis ve kendi bilgisayarınızda çalıştırdığınız model sunucuları bu biçimi destekler. Adres genellikle v1 ile biter. Anahtar istemeyen servislerde anahtar kutusunu boş bırakabilirsiniz.
+
+Özel sağlayıcının adını aynı ekrandan değiştirebilir, Sağlayıcıyı sil düğmesiyle tamamen kaldırabilirsiniz.
+
+## Model seçmek
+
+Model seçme ekranı iki adımdır. Önce anahtarı girilmiş sağlayıcılardan birini seçersiniz, sonra o sağlayıcının modellerinden birini.
+
+Model listesinin üstünde bir arama kutusu vardır. Kutuya yazdıkça liste daralır ve kaç model kaldığı söylenir. OpenRouter'da ücretsiz modelleri bulmak için kutuya free yazabilirsiniz.
+
+Her modelin satırında adı, servisin verdiği kimliği, biliniyorsa bir seferde okuyabileceği metin miktarı ve resim okuyup okuyamadığı söylenir. Bu bilgileri servis verir; bazı servisler hepsini vermez.
+
+- Modelleri yenile: Listeyi servisten yeniden alır. Servis yeni model eklediğinde işe yarar.
+- Model adını elle yaz: Listede görünmeyen bir modeli adını yazarak seçmenizi sağlar. Adı servisin belgelerindeki gibi yazın.
+
+Modeli üç yerde seçebilirsiniz. Ayarlar'daki Varsayılan model, yeni açılan her sohbette kullanılır. Sohbet ekranındaki Model düğmesi yalnızca o sohbetin modelini değiştirir. Ayarlar'daki Görsel ve belge modeli ise resim ya da PDF gönderdiğinizde devreye girer.
+
+## Yedek model sırası
+
+Bir model yanıt vermediğinde, kullanım sınırına takıldığında, bakiyeniz bittiğinde ya da servis yoğun olduğunda Köprü sıradaki modele geçer. Geçişi size söyler: önce sorunu, sonra devreye giren modeli duyarsınız.
+
+Sırayı Ayarlar'daki Yedek model sırası ekranından kurarsınız. Model ekle düğmesiyle listeye model eklenir. Her modelin altında Yukarı taşı, Aşağı taşı ve Kaldır düğmeleri vardır. Sıra yukarıdan aşağıya doğrudur.
+
+Önce sohbetin kendi modeli denenir, ardından bu listedeki modeller sırayla gelir. Farklı sağlayıcılardan model koymak işe yarar; bir servis çöktüğünde öbürü devam eder.
+
+Geçiş, yanıt yazılmaya başlamadan önce olur. Yanıtın bir kısmı geldikten sonra bağlantı koparsa gelen kısım saklanır ve yanıtın yarıda kesildiği yazar. İnternet bağlantınız yoksa ya da sohbet modele fazla uzun geliyorsa başka modele geçilmez, çünkü bu sorunlar model değiştirmekle çözülmez.
+
+Bu davranışı istemezseniz Ayarlar'daki Model yanıt vermezse sıradakine geç anahtarını kapatın.
+
+## Sohbet ekranı
+
+Sohbet ekranı açıldığında ekran okuyucu sohbetin adını söyler. Ekrandaki öğeler yukarıdan aşağıya şu sıradadır:
+
+- Model düğmesi: Sohbetin hangi modelle yürüdüğünü söyler. Basınca model seçme ekranı açılır.
+- Sohbet seçenekleri: Yeniden adlandırma, modeli değiştirme, özetleyip yeni sohbet açma, sohbeti dosya olarak kaydetme ve sohbeti silme buradadır.
+- Web araması anahtarı: Yalnızca web aramasını destekleyen sağlayıcılarda görünür.
+- Mesajlar: Sohbetin tamamı. Ayrıntısı Yanıtları okumak bölümünde.
+- Mesaj kutusu.
+- Dosya ekle, Dikte ve Gönder düğmeleri. Yanıt yazılırken Gönder düğmesinin adı Durdur olur.
+- Son yanıtı oku düğmesi.
+
+Mesaj kutusu, siz yazarken ya da yanıt gelirken hiçbir zaman kapanmaz, kilitlenmez ve odağı başka yere kaçmaz. Yanıt beklerken yeni mesajınızı yazmaya devam edebilirsiniz.
+
+## Yanıtları okumak
+
+Her mesajın başında bir başlık vardır. Sizin mesajlarınızın başlığı Sen, yanıtların başlığı ise Yanıt ve modelin adıdır. Bu başlıklar sayesinde ekran okuyucunun başlık gezinmesiyle mesajdan mesaja atlayabilirsiniz.
+
+Yanıtlar tek bir uzun metin olarak gösterilmez. Her paragraf, her liste maddesi ve her başlık ayrı bir öğedir. Kaydırarak parça parça okuyabilir, istediğiniz yerde durabilirsiniz.
+
+- Başlıklar: Yanıtın içindeki başlıklar da gerçek başlıktır. Başlık gezinmesiyle aralarında dolaşabilirsiniz.
+- Kalın ve eğik yazı: Yıldız ya da alt çizgi işaretleri okunmaz, yazı biçimlendirilmiş olarak gösterilir.
+- Listeler: Her madde ayrı okunur. Numaralı listelerde numara söylenir, madde işaretli listelerde işaret okunmaz.
+- Kod: Her kod parçası ayrı bir kutudadır. Kutunun başında Kod ve dilin adı okunur. Altında o koda özel Kopyala ve Dosya olarak kaydet düğmeleri vardır.
+- Tablolar: Önce tablonun kaç sütun ve kaç satır olduğu söylenir. Sonra her satır ayrı okunur ve her değerin önünde sütun adı söylenir.
+- Alıntılar: Önünde Alıntı sözcüğüyle okunur.
+- Bağlantılar: Ekran okuyucunuzun bağlantılar menüsünden açılabilir.
+
+Ekran okuyucular, metnin dilini bilirse doğru sesle okur. Köprü, arayüzdeki her metne Türkçe ya da İngilizce olduğunu belirten bir işaret koyar. Yanıtların dilini de tahmin edip işaretler. Dil belirsizse yanıta işaret konmaz ve ekran okuyucunuz kendi ayarındaki sesle okur.
+
+Her yanıtın altında Kopyala, Paylaş ve Diğer seçenekler düğmeleri vardır. Diğer seçenekler menüsünde Sesli oku, Metin dosyası olarak kaydet, Markdown dosyası olarak kaydet ve son yanıt için Yeniden üret bulunur.
+
+## Yanıt yazılırken
+
+Yanıt yazılırken ekran okuyucu her yeni kelimeyi okumaya çalışmaz. Bunun yerine birkaç saniyede bir hafif bir ses duyarsınız. Bu sesi Ayarlar'daki Yanıt yazılırken bölümünden titreşimle değiştirebilir ya da tamamen kapatabilirsiniz.
+
+Yanıt bitince tamamı bir kez okunur. Okuma odağınızı yerinden oynatmaz. Mesaj kutusunda yazıyorsanız orada kalırsınız. Otomatik okumayı istemezseniz Ayarlar'daki Yanıt bitince otomatik oku anahtarını kapatın. Kapalıyken yalnızca yanıtın hazır olduğu söylenir.
+
+Son yanıtı oku düğmesi, sohbetteki son yanıtı istediğiniz zaman baştan okutur.
+
+Yanıtın yazılmasını Durdur düğmesiyle kesebilirsiniz. O ana kadar gelen kısım saklanır.
+
+## Sesle yazmak
+
+Köprü'de sesle yazmanın iki yolu vardır.
+
+Birincisi klavyenizin mikrofon düğmesidir. Gboard gibi klavyelerin sesle yazma özelliği mesaj kutusunda tam olarak çalışır. Bazı uygulamalarda mikrofon açılır açılmaz kapanır; bunun sebebi, uygulamanın yazı kutusunu siz konuşurken yenilemesi ya da kutuyu şifre alanı gibi tanıtmasıdır. Köprü'de mesaj kutusu sıradan, çok satırlı bir metin kutusudur ve siz yazarken ya da yanıt gelirken yeniden kurulmaz. Bu yüzden mikrofon siz bitirene kadar açık kalır.
+
+İkincisi mesaj kutusunun altındaki Dikte düğmesidir. Basınca telefonunuzun ses tanıma ekranı açılır. Konuştuklarınız yazıya çevrilip mesaj kutusuna, imlecin bulunduğu yere eklenir. Dikte mesajı göndermez. Yazılanı kontrol edip isterseniz düzeltir, sonra Gönder'e basarsınız. Kutuya eklenen metin ekran okuyucuya söylenir.
+
+Dikte, uygulamanın dilinde dinler: Türkçe seçiliyse Türkçe, İngilizce seçiliyse İngilizce. Telefonda ses tanıma hizmeti yoksa uygulama bunu söyler; bu durumda klavyenin mikrofonunu kullanabilirsiniz.
+
+Köprü'de sesli sohbet modu yoktur. Yanıtlar sizin ekran okuyucunuzla okunur.
+
+## Dosya göndermek
+
+Dosya ekle düğmesi telefonun dosya seçme ekranını açar. Bir seferde birden fazla dosya seçebilirsiniz. Eklenen dosyalar mesaj kutusunun üstünde listelenir. Her birinin yanında o dosyayı kaldıran bir düğme vardır.
+
+- Metin ve kod dosyaları: İçerikleri mesajla birlikte modele gönderilir.
+- Zip dosyaları: Telefonda açılır. İçindeki metin ve kod dosyalarının her biri ayrı gönderilir; klasör yolu dosya adıyla birlikte modele iletilir. Resim, ses ve program gibi okunamayan dosyalar atlanır. Derleme klasörleri ve sürüm kontrol klasörleri de atlanır.
+- Word, Excel, PowerPoint ve LibreOffice belgeleri: İçlerindeki yazı çıkarılıp gönderilir.
+- Resimler: Küçültülüp modele gönderilir. Resmi okuyabilen bir model gerekir.
+- PDF dosyaları: Claude ve Gemini PDF'i doğrudan okur. Diğer servislerde sayfalar resme çevrilir ve ilk 20 sayfa gönderilir. Bu da resim okuyabilen bir model ister.
+
+Resim ya da PDF gönderdiğinizde Ayarlar'da seçtiğiniz Görsel ve belge modeli kullanılır. Seçmediyseniz sohbetin kendi modeli kullanılır. Model resim okuyamıyorsa uygulama bunu açıkça söyler.
+
+Okunamayan dosyalar eklenmez ve adları size söylenir.
+
+## Sığmayan dosyalar ve uzun sohbetler
+
+Her modelin bir seferde okuyabileceği metin miktarı sınırlıdır. Köprü bu sınırı göz önünde tutar. Dosyalar sırayla eklenir, sığmayanlar gönderilmez. Sabit bir boyut sınırı yoktur; ne kadarının gideceğini modelin kapasitesi belirler.
+
+Gönderilemeyen dosya olursa bir pencere açılır ve kaç dosyanın sığmadığını söyler. Seç ve gönder düğmesiyle bu dosyalardan istediklerinizi işaretleyip ayrı bir mesajla gönderebilirsiniz. Mesajınızın altında da gönderilmeyen dosyaların sayısı yazar.
+
+Sohbet uzadıkça model her mesajda bütün geçmişi yeniden okur. Sohbet modelin sınırına yaklaştığında ekranın üstünde bir uyarı çıkar ve size söylenir. Özetleyip yeni sohbet aç düğmesi, sohbetin ayrıntılı bir özetini çıkarır ve bu özetle başlayan yeni bir sohbet açar. Eski sohbet silinmez.
+
+## Düşünme süreci
+
+Bazı modeller yanıt vermeden önce düşünür ve bu düşünmeyi de gönderir. Köprü bu bölümü yanıtın üstünde Düşünme süreci başlığıyla gösterir. Bölüm kapalı gelir. Başlığa dokunduğunuzda açılır, tekrar dokunduğunuzda kapanır. Ekran okuyucu durumunu söyler.
+
+Diğer seçenekler menüsündeki Düşünme sürecini kopyala ile bu metni panoya alabilirsiniz.
+
+## Web araması
+
+Web araması açıkken model yanıt vermeden önce internette arama yapabilir. Güncel haberler, fiyatlar ya da yeni çıkan bilgiler için işe yarar.
+
+Anahtar yalnızca bunu destekleyen sağlayıcılarda görünür: Gemini, OpenRouter ve Claude. Ayar sohbet başına saklanır. Bir sohbette açtığınızda diğer sohbetler etkilenmez.
+
+Web araması bazı servislerde ek ücrete tabidir. Ücret bilgisini servisin kendi sitesinden kontrol edin.
+
+## Mesajı düzenlemek ve yeniden üretmek
+
+Gönderdiğiniz her mesajın altında Düzenle ve yeniden gönder ile Kopyala düğmeleri vardır.
+
+Düzenle ve yeniden gönder'e bastığınızda mesajın yazısı kutuya gelir, ekli dosyaları da yeniden eklenir. Ekranda mesajı düzenlediğiniz yazar. Gönderdiğinizde o mesaj ve sonrasındaki yanıtlar silinir, yerine yeni mesajınız gider. Vazgeçmek için Düzenlemeden vazgeç düğmesine basın.
+
+Son yanıtı beğenmediyseniz Diğer seçenekler menüsündeki Yeniden üret ile aynı mesaja yeni bir yanıt alabilirsiniz. Eski yanıt silinir.
+
+Hata veren yanıtların altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur.
+
+## Kopyalamak, paylaşmak ve kaydetmek
+
+- Kopyala: Yanıtın tamamını panoya alır.
+- Paylaş: Yanıtı başka bir uygulamaya gönderir.
+- Metin dosyası olarak kaydet: Yanıtı biçim işaretleri olmadan düz metin olarak kaydeder.
+- Markdown dosyası olarak kaydet: Başlık ve liste işaretleriyle birlikte kaydeder.
+- Kod kutusundaki Dosya olarak kaydet: Kodu, diline uygun uzantıyla kaydeder. Kotlin kodu .kt, Python kodu .py olarak iner. Dosya adını kaydetme ekranında değiştirebilirsiniz.
+- Sohbeti dosya olarak kaydet: Sohbetin tamamını tek bir Markdown dosyasına yazar.
+
+Kaydetme işlemlerinde telefonun kendi kaydetme ekranı açılır ve dosyanın nereye kaydedileceğini siz seçersiniz.
+
+## Başka uygulamalardan göndermek
+
+Başka bir uygulamada Paylaş'a basıp Köprü'yü seçebilirsiniz. Paylaştığınız yazı mesaj kutusuna, dosyalar da ek olarak gelir ve yeni bir sohbet açılır. Göndermeden önce yazıyı değiştirebilir ya da başına bir soru ekleyebilirsiniz.
+
+## Talimatlarım
+
+Ayarlar'daki Talimatlarım kutusuna yazdıklarınız her sohbette modele iletilir. Örneğin kısa yanıt istediğinizi, hangi dilde yazmasını istediğinizi ya da sizinle nasıl konuşmasını istediğinizi buraya yazabilirsiniz.
+
+Kutu boş gelir. Boş kaldığı sürece Köprü modele hiçbir talimat göndermez; arka planda gizli bir talimat da yoktur. Modelin hangi dilde yanıt vereceğine siz yazdıklarınızla karar verirsiniz.
+
+Talimatları kaydet düğmesine bastığınızda kaydedilir. Kutuyu boşaltıp kaydederseniz talimatlar kaldırılır.
+
+## Dil, tema ve yazı boyutu
+
+Uygulama ilk açılışta dil sorar. Dili sonradan Ayarlar'daki Dil bölümünden değiştirebilirsiniz. Değişiklik hemen uygulanır; düğmeler, mesajlar, hata metinleri ve bu yardım dahil her yer seçtiğiniz dile geçer. Uygulamayı kapatıp açmanız gerekmez. Android 13 ve sonrasında uygulamanın dilini telefonun Ayarlar uygulamasından da değiştirebilirsiniz.
+
+Tema bölümünden açık, koyu ya da telefonla aynı görünümü seçebilirsiniz. Yazı boyutu bölümü, mesajların ve düğmelerin yazı büyüklüğünü değiştirir.
+
+## Yedekleme ve geri yükleme
+
+Ayarlar'daki Yedek dosyası oluştur düğmesi ayarlarınızı, sağlayıcı adreslerinizi, yedek model sıranızı ve bütün sohbetlerinizi tek bir dosyaya yazar. Eklenen dosyaların kendisi yedeğe girmez, yalnızca adları kalır.
+
+API anahtarlarınızın da yedeğe girmesini istiyorsanız yedek oluştururken bir parola yazın. Anahtarlar bu parolayla şifrelenir ve parola olmadan açılamaz. Parolayı unutursanız anahtarlar geri gelmez; anahtarları servislerin sitesinden yeniden almanız gerekir. Parola kutusunu boş bırakırsanız anahtarlar yedeğe hiç girmez.
+
+Yedekten geri yükle düğmesiyle dosyayı seçersiniz. Yedekte anahtar varsa parola sorulur. Geri yükleme mevcut sohbetlerinizi silmez, yedekteki sohbetleri ekler. Aynı sohbet her ikisinde de varsa yedekteki hâli geçerli olur.
+
+Yeni bir telefona geçerken bu yolu kullanın. Telefonların kendi yedekleme sistemi, güvenlik nedeniyle API anahtarlarını taşımaz.
+
+## Hata mesajları
+
+Servislerden gelen hatalar anlaşılır cümlelere çevrilir. Sık görülenler şunlardır:
+
+- API anahtarı kabul edilmedi: Anahtar yanlış yazılmış, silinmiş ya da süresi dolmuş olabilir.
+- Bakiye ya da kullanım hakkı bitmiş: Servisin sitesinden hesabınızı kontrol edin.
+- Kullanım sınırına ulaşıldı: Ücretsiz modellerde sık olur. Biraz bekleyin ya da yedek model sırasına başka modeller ekleyin.
+- Sağlayıcı yoğun: Servis geçici olarak yanıt veremiyor. Biraz sonra yeniden deneyin.
+- Model bulunamadı: Servis modelin adını değiştirmiş ya da modeli kaldırmış olabilir. Modelleri yenileyip yeniden seçin.
+- Bu model resim ya da belge okuyamıyor: Resim okuyabilen bir model seçin.
+- Sohbet ya da dosyalar çok uzun: Sohbeti özetleyip yeni sohbette devam edin.
+
+Hatanın altındaki Teknik ayrıntı düğmesi, servisin gönderdiği asıl mesajı gösterir. Bu mesaj servisin kendi dilindedir ve çoğunlukla İngilizcedir. Sorunu servisin destek ekibine anlatırken işinize yarar.
+
+## Sohbetleri yönetmek
+
+Sohbetlere ilk mesajınızın başından otomatik bir ad verilir. Adı ana ekrandaki Diğer seçenekler menüsünden ya da sohbet ekranındaki Sohbet seçenekleri menüsünden değiştirebilirsiniz.
+
+Sık kullandığınız sohbetleri sabitleyerek listenin en üstünde tutabilirsiniz. Silinen sohbetler geri getirilemez. Ayarlar'daki Tüm sohbetleri sil düğmesi bütün sohbetleri ve ekli dosyaları telefondan siler.
+
+Her sohbet kendi modelini hatırlar. Bir sohbette modeli değiştirmeniz diğer sohbetleri etkilemez.

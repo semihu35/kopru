@@ -1,1 +1,243 @@
-# placeholder
+# Help
+
+This help was written by Semih Uzunoğlu. It is updated as the app grows.
+
+Every section title is a button. Double-tap a title to open its section, and tap it again to close it. Your screen reader tells you whether the section is expanded or collapsed. You can jump between titles with heading navigation.
+
+## First steps
+
+Köprü connects you to AI services with your own API key. The app has no server of its own. Your messages go straight from your phone to the service you choose.
+
+To get started:
+
+- Get an API key from the website of the service you want to use.
+- In Settings, open Providers, pick the service and type or paste the key into the API key box.
+- Press Save, then Test the connection. If it works, the service's models are listed.
+- Go back to Settings and choose a model with the Default model button.
+- On the main screen, press New chat, type your message and press Send.
+
+You can open a chat before entering a key, but you cannot send messages. If you try, the app points you to the providers.
+
+## Main screen
+
+At the top of the main screen is the New chat button. Below it are the Settings, Help, About and Privacy policy buttons.
+
+Typing in the search box below them filters your chats. The search looks at chat titles and inside messages. It ignores Turkish accents, so typing s instead of ş still finds the chat. The number of chats found is read out.
+
+Below the search box is the chat list. Each row reads the chat name and the date it was last used. Pinned chats stay at the top. Double-tap a row to open the chat. The More options button next to each row lets you pin, rename or delete the chat. The same menu opens with a long press on the row.
+
+## Providers and API keys
+
+A provider is a service that offers AI models. These providers come built in: EVREN, OpenRouter, Claude, Gemini, ChatGPT, DeepSeek, Mistral, Groq, Grok and Cerebras. You can also add as many custom providers as you like.
+
+Each button on the Providers screen tells you the provider's name and its state: ready, no key or no address. When you open a provider you find:
+
+- Address box: the service's connection address. Built-in providers already have the right address. If you changed it, Restore the default address puts it back.
+- API key box: the key is hidden while you type. To hear or see what you type, turn on Show the key I type.
+- Paste key from clipboard: puts a copied key into the box with one tap.
+- Save: saves the address and the key. A saved key is not shown in the box; the line below the box says a key is saved. A new key you type and save replaces the old one.
+- Test the connection: connects to the service with the key and fetches the model list. The result is read out.
+- Delete key: removes the saved key from the phone.
+
+The usual way to get a key: sign up on the service's website, find the API or API keys section in your account settings, create a new key and copy it. Some services give free usage, others ask you to add credit.
+
+- EVREN: the key and the address are in the EVREN panel you open through e-Devlet. EVREN's address is not published, so the address box starts empty. Type the address from the panel into the box.
+- OpenRouter: one key gives access to hundreds of models. Models whose names end with free cost nothing.
+- Claude: the key comes from Anthropic's developer console.
+- Gemini: the key comes from Google AI Studio.
+- ChatGPT: the key comes from OpenAI's developer platform. A ChatGPT subscription does not cover API use; the API needs its own credit.
+- DeepSeek, Mistral, Groq, Grok and Cerebras: each service gives keys on its own developer page.
+
+## Custom provider
+
+To use a service that is not on the list, press Add custom provider on the Providers screen. First you give the service a name, then you enter its address and key.
+
+Custom providers are for services that work the same way as the OpenAI API. Many services and model servers you run on your own computer support this. The address usually ends with v1. For services that need no key, leave the key box empty.
+
+You can change a custom provider's name on the same screen, or remove it completely with Delete provider.
+
+## Choosing a model
+
+Choosing a model takes two steps. First you pick one of the providers that has a key, then one of that provider's models.
+
+Above the model list there is a search box. The list narrows as you type and the number of models left is read out. On OpenRouter, type free to find the free models.
+
+Each model row tells you its name, the identifier the service gives it, how much text it can read at once when known, and whether it reads images. The service provides this information, and not every service provides all of it.
+
+- Refresh models: fetches the list from the service again. Useful when the service adds new models.
+- Type the model name: lets you choose a model that is not in the list by typing its name. Write the name exactly as the service's documentation does.
+
+You can choose a model in three places. The Default model in Settings is used for every new chat. The Model button on the chat screen changes only that chat's model. The Image and document model in Settings is used when you send an image or a PDF.
+
+## Fallback order
+
+When a model does not answer, hits a usage limit, runs out of credit or the service is busy, Köprü switches to the next model. You are told about the switch: first you hear the problem, then the model that takes over.
+
+You set the order on the Fallback order screen in Settings. Add model adds a model to the list. Each model has Move up, Move down and Remove buttons below it. The order runs from top to bottom.
+
+The chat's own model is tried first, then the models in this list in order. Adding models from different providers helps: when one service is down, another one carries on.
+
+The switch happens before the reply starts. If the connection drops after part of the reply has arrived, that part is kept and marked as cut short. If you have no internet connection, or the chat is too long for the model, there is no switch, because changing the model would not fix those problems.
+
+If you do not want this, turn off Switch to the next model when one does not answer in Settings.
+
+## Chat screen
+
+When a chat opens, your screen reader reads its name. The items on the screen, from top to bottom:
+
+- Model button: tells you which model the chat uses. Press it to open the model screen.
+- Chat options: rename, change model, summarize into a new chat, save the chat as a file and delete the chat.
+- Web search switch: shown only for providers that support web search.
+- Messages: the whole chat. See Reading replies for details.
+- Message box.
+- Attach file, Dictate and Send buttons. While a reply is being written, Send becomes Stop.
+- Read last reply button.
+
+The message box never closes, locks or loses focus while you type or while a reply arrives. You can keep writing your next message while you wait.
+
+## Reading replies
+
+Each message starts with a heading. Your messages are headed You, and replies are headed Reply with the model's name. These headings let you jump from message to message with heading navigation.
+
+Replies are not shown as one long text. Every paragraph, list item and heading is a separate item. You can swipe through them piece by piece and stop wherever you like.
+
+- Headings: headings inside a reply are real headings, so you can move between them with heading navigation.
+- Bold and italic: asterisks and underscores are not read; the text is shown formatted.
+- Lists: each item is read on its own. Numbered lists read the number; bullet lists do not read the bullet.
+- Code: every piece of code sits in its own box. The box starts with Code and the language name. Below it are Copy and Save as a file buttons for that code.
+- Tables: first you hear how many columns and rows the table has. Then each row is read on its own, with the column name before each value.
+- Quotes: read with the word Quote in front.
+- Links: can be opened from your screen reader's links menu.
+
+Screen readers use the right voice when they know a text's language. Köprü marks every piece of interface text as Turkish or English. It also guesses the language of each reply and marks it. When the language is unclear, the reply is left unmarked and your screen reader uses its own default voice.
+
+Below each reply are Copy, Share and More options buttons. The More options menu has Read aloud, Save as text file, Save as Markdown file and, for the last reply, Regenerate.
+
+## While a reply is written
+
+While a reply is being written, the screen reader does not try to read every new word. Instead you hear a soft sound every few seconds. You can change it to vibration or turn it off under While a reply is being written in Settings.
+
+When the reply is finished, it is read once in full. This does not move your focus. If you are typing in the message box, you stay there. If you do not want automatic reading, turn off Read the reply aloud when it is finished in Settings. Then you only hear that the reply is ready.
+
+The Read last reply button reads the latest reply in the chat again whenever you want.
+
+You can stop a reply with the Stop button. Whatever arrived until then is kept.
+
+## Typing by voice
+
+There are two ways to type by voice in Köprü.
+
+The first is your keyboard's microphone key. Voice typing on keyboards such as Gboard works fully in the message box. In some apps the microphone closes as soon as it opens; this happens when the app rebuilds the text box while you speak or presents it like a password field. In Köprü the message box is an ordinary multi-line text box that is never rebuilt while you type or while a reply arrives. So the microphone stays on until you finish.
+
+The second is the Dictate button below the message box. It opens your phone's speech recognition screen. What you say is turned into text and added to the message box where the cursor is. Dictate never sends the message. Check the text, correct it if you like, then press Send. The added text is read out.
+
+Dictate listens in the app's language: Turkish when Turkish is selected, English when English is selected. If the phone has no speech recognition service, the app tells you; you can use the keyboard's microphone instead.
+
+Köprü has no voice conversation mode. Replies are read by your own screen reader.
+
+## Sending files
+
+The Attach file button opens the phone's file picker. You can pick several files at once. Attached files are listed above the message box, each with a button that removes it.
+
+- Text and code files: their content is sent with your message.
+- Zip files: opened on the phone. Each text or code file inside is sent separately, with its folder path as part of the name. Files that cannot be read as text, such as images, audio and programs, are skipped. Build folders and version control folders are skipped too.
+- Word, Excel, PowerPoint and LibreOffice documents: their text is extracted and sent.
+- Images: made smaller and sent to the model. This needs a model that reads images.
+- PDF files: Claude and Gemini read PDF files directly. For other services, pages are turned into images and the first 20 pages are sent. This also needs a model that reads images.
+
+When you send an image or a PDF, the Image and document model you chose in Settings is used. If you did not choose one, the chat's own model is used. If the model cannot read images, the app says so plainly.
+
+Files that cannot be read are not attached, and their names are read out.
+
+## Files that do not fit and long chats
+
+Every model can read only a limited amount of text at once. Köprü keeps this limit in mind. Files are added in order, and those that do not fit are not sent. There is no fixed size limit; the model's capacity decides how much goes.
+
+If some files could not be sent, a window opens and tells you how many did not fit. With Choose and send you can tick the ones you want and send them in a separate message. The number of files not sent is also shown below your message.
+
+As a chat grows, the model reads the whole history again with every message. When a chat gets close to the model's limit, a notice appears at the top of the screen and is read out. Summarize into a new chat writes a detailed summary of the chat and opens a new chat that starts with it. The old chat is not deleted.
+
+## Thinking
+
+Some models think before they answer and send that thinking too. Köprü shows it above the reply under the Thinking heading. The section starts collapsed. Tap the heading to expand it and tap again to collapse it. Your screen reader tells you its state.
+
+Copy the thinking in the More options menu puts this text on the clipboard.
+
+## Web search
+
+With web search on, the model can search the internet before it answers. It helps with current news, prices or new information.
+
+The switch appears only for providers that support it: Gemini, OpenRouter and Claude. The setting is kept per chat. Turning it on in one chat does not affect the others.
+
+Some services charge extra for web search. Check the price on the service's own website.
+
+## Editing and regenerating
+
+Each message you send has Edit and resend and Copy buttons below it.
+
+When you press Edit and resend, the message text goes back into the box and its attachments are added again. The screen tells you that you are editing. When you send it, that message and the replies after it are removed and your new message takes its place. To give up, press Cancel editing.
+
+If you do not like the last reply, Regenerate in the More options menu gets a new reply to the same message. The old reply is removed.
+
+Replies that failed have Try again, Technical details and Change model buttons below them.
+
+## Copying, sharing and saving
+
+- Copy: puts the whole reply on the clipboard.
+- Share: sends the reply to another app.
+- Save as text file: saves the reply as plain text without formatting marks.
+- Save as Markdown file: saves it with its heading and list marks.
+- Save as a file in a code box: saves the code with the right extension for its language. Kotlin code is saved as .kt and Python code as .py. You can change the file name on the save screen.
+- Save chat as a file: writes the whole chat to one Markdown file.
+
+When saving, the phone's own save screen opens and you choose where the file goes.
+
+## Sending from other apps
+
+In another app, press Share and choose Köprü. Shared text goes into the message box and files are attached, in a new chat. You can change the text or add a question before sending.
+
+## My instructions
+
+What you write in the My instructions box in Settings is sent to the model in every chat. For example, you can say that you want short answers, which language to write in, or how you want to be spoken to.
+
+The box starts empty. As long as it stays empty, Köprü sends no instructions to the model; there is no hidden instruction in the background either. You decide which language the model answers in through what you write.
+
+Press Save instructions to keep them. Clearing the box and saving removes the instructions.
+
+## Language, theme and text size
+
+The app asks for a language on first launch. You can change it later in the Language section of Settings. The change applies right away: buttons, messages, error texts and this help all switch to the language you pick. There is no need to restart the app. On Android 13 and later you can also change the app's language in the phone's Settings app.
+
+In the Theme section you can choose light, dark or the same as the phone. Text size changes the size of messages and buttons.
+
+## Backup and restore
+
+Create a backup file in Settings writes your settings, provider addresses, fallback order and all your chats to a single file. The attached files themselves are not included; only their names are kept.
+
+To include your API keys, type a password when you create the backup. The keys are encrypted with it and cannot be opened without it. If you forget the password, the keys cannot be recovered and you need to get them again from the services. If you leave the password empty, the keys are not included at all.
+
+Restore from backup lets you pick the file. If the backup contains keys, you are asked for the password. Restoring does not delete your current chats; it adds the chats from the backup. If the same chat exists in both, the version in the backup is used.
+
+Use this when you move to a new phone. The phone's own backup system does not carry API keys, for security reasons.
+
+## Error messages
+
+Errors from services are turned into plain sentences. The most common ones:
+
+- The API key was not accepted: the key may be mistyped, deleted or expired.
+- Out of balance or usage: check your account on the service's website.
+- The usage limit was reached: common with free models. Wait a little, or add other models to the fallback order.
+- The provider is busy: the service cannot answer for now. Try again a little later.
+- The model was not found: the service may have renamed or removed the model. Refresh the models and choose again.
+- This model cannot read images or documents: choose a model that reads images.
+- The chat or the files are too long: summarize the chat and continue in a new one.
+
+The Technical details button below an error shows the original message from the service. It is in the service's own language, usually English. It is useful when you describe the problem to the service's support team.
+
+## Managing chats
+
+Chats are named automatically from the start of your first message. You can change the name from the More options menu on the main screen or from Chat options on the chat screen.
+
+Pin the chats you use often to keep them at the top of the list. Deleted chats cannot be brought back. Delete all chats in Settings removes every chat and attached file from the phone.
+
+Each chat remembers its own model. Changing the model in one chat does not affect the others.

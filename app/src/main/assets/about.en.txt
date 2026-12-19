@@ -1,1 +1,27 @@
-# placeholder
+# Köprü
+
+Köprü is an Android app for chatting with AI models using your own API keys. It was developed by Semih Uzunoğlu.
+
+## Why it was made
+
+The starting point is accessibility. In many chat apps used with a screen reader, the interface is read in mixed languages, buttons have no names, or the incoming reply interrupts you with every word. In some apps the keyboard's voice typing closes the moment it opens. Köprü was written from scratch so that none of this happens.
+
+Every button in the app has a name. Headings are reported as headings, and sections that open and close are reported as expanded or collapsed. Text is marked with its language so the screen reader can pick the right voice. Replies can be explored piece by piece and are read once when they are finished. The app is built on Android's standard accessibility framework, so it works with TalkBack and other screen readers that use it.
+
+## What it does
+
+Köprü brings many AI services together in one place. EVREN, OpenRouter, Claude, Gemini, ChatGPT, DeepSeek, Mistral, Groq, Grok and Cerebras are built in. You can add other services that work like the OpenAI API yourself.
+
+When a model does not answer, the next one takes over and you are told. You can send files, zip archives, images, PDF files and office documents. Long chats can be summarized and continued in a new chat. The interface is available in Turkish and English.
+
+## Relationship with the services
+
+Köprü does not belong to any of these services and is not affiliated with them. The app connects to them with the key you obtained. Service names and trademarks belong to their owners. Prices, usage limits and rules depend on each service's own terms.
+
+## Open source
+
+Köprü is open source and distributed under the MIT license. The source code is published on GitHub in the kopru repository of the user semihu35. You can read it, change it for your own needs and share it under the terms of the license.
+
+## Developer
+
+Semih Uzunoğlu, İzmir.

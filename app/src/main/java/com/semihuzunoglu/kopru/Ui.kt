@@ -108,11 +108,20 @@ object Ui {
     fun labelFor(c: Context, cs: CharSequence, field: View): TextView = text(c, cs, 15f).apply {
         if (field.id == View.NO_ID) field.id = View.generateViewId()
         labelFor = field.id
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    /** Makes links usable only when the text has links, so plain paragraphs are not announced as buttons. */
     fun links(v: TextView) {
-        v.movementMethod = LinkMovementMethod.getInstance()
+        val t = v.text
+        val has = t is android.text.Spanned && t.getSpans(0, t.length, android.text.style.URLSpan::class.java).isNotEmpty()
+        if (has) {
+            v.movementMethod = LinkMovementMethod.getInstance()
+        } else {
+            v.movementMethod = null
+            v.isFocusable = false
+            v.isClickable = false
+            v.isLongClickable = false
+        }
     }
 
     /** Says something without moving the reader's focus. */

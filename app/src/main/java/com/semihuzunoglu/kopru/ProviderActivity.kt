@@ -154,7 +154,7 @@ class ProviderActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
-        if (::url.isInitialized) {
+        if (::url.isInitialized && Providers.get(p.id) != null) {
             val u = url.text.toString().trim()
             if (u.isEmpty() || u.startsWith("http")) Providers.setUrl(p, u.trimEnd('/'))
             val k = key.text.toString().trim()

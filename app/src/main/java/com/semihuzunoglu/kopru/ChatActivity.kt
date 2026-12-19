@@ -723,6 +723,10 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             t.setBackgroundColor(0)
             t.isClickable = false
             t.setOnClickListener(null)
+            t.movementMethod = null
+            t.isFocusable = false
+            t.isLongClickable = false
+            t.minHeight = 0
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * Ui.textScale())
             t.setPadding(t.context.dp(4), t.context.dp(6), t.context.dp(4), t.context.dp(6))
             ViewCompat.setAccessibilityHeading(t, false)
@@ -794,7 +798,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             })
             if (m.errorDetail.isNotBlank()) row.addView(Ui.smallButton(c, str(R.string.error_details)) {
                 Ui.dialog(c).setTitle(l(R.string.error_details))
-                    .setMessage(m.errorDetail)
+                    .setMessage(Text.spanAuto(m.errorDetail))
                     .setPositiveButton(l(R.string.copy)) { _, _ -> Ui.copy(c, m.errorDetail) }
                     .setNegativeButton(l(R.string.close), null).show()
             })

@@ -67,7 +67,6 @@ class SettingsActivity : BaseActivity() {
     private fun radios(label: Int, options: List<Pair<String, Int>>, current: String, onPick: (String) -> Unit) {
         body.addView(Ui.text(this, str(label), 15f))
         val g = RadioGroup(this)
-        g.contentDescription = l(label)
         options.forEach { (value, textId) ->
             g.addView(RadioButton(this).apply {
                 id = View.generateViewId()
