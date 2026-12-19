@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: December 19, 2026
+Last updated: December 19, 2026, version 1.1
 
 This policy explains what information Köprü keeps and where, what leaves your phone, and where it goes. Köprü was developed by Semih Uzunoğlu and its code is published as open source, so you can check what is written here against the source code.
 
@@ -20,7 +20,8 @@ Köprü keeps the following in the private storage area Android gives the app. O
 - Attached files: the copies the app reads from files you attach to a message. Images are kept in a smaller size; text from zip archives and office documents is kept as plain text. When you delete a chat, these copies are deleted too.
 - Provider details: provider addresses, custom provider names and the model lists received from services.
 - API keys: stored encrypted, as described below.
-- Settings: language, theme, text size, default model, fallback order, the My instructions text and other preferences.
+- Settings: language, theme, text size, default model, fallback order, instruction profiles, advanced settings and other preferences.
+- Usage numbers: the tokens sent and received for each reply and, where known, the estimated cost. These numbers are kept only on the phone.
 
 This information stays on the phone until you delete it in the app or uninstall the app.
 
@@ -28,18 +29,19 @@ This information stays on the phone until you delete it in the app or uninstall 
 
 API keys are encrypted with AES-256, using a key created in Android Keystore, the phone's secure key storage. That key cannot be taken out of the phone. Your keys are never shown on screen; the app only tells you whether a key is saved.
 
-Android's cloud backup does not include your API keys, and they are not moved during phone-to-phone transfers. For the keys to be included in the app's own backup file, you have to set a password; the keys are then encrypted with that password.
+Android's cloud backup does not include your API keys, and they are not moved during phone-to-phone transfers. For the keys to be included in the app's own backup file, you have to set a password; the whole backup is then encrypted with that password.
 
 ## What leaves your phone
 
 Köprü connects to the internet only when you do something that needs it:
 
-- When you send a message: your message, the earlier messages of the chat, the content of the files you attached and, if filled in, your My instructions text are sent to the service you chose. If the fallback order takes over, the same content is sent to the next service.
+- When you send a message: your message, the earlier messages of the chat, the content of the files you attached, the text of the instruction profile chosen for the chat, if any, and the values you filled in under advanced settings are sent to the service you chose. If the fallback order takes over, the same content is sent to the next service.
 - When you refresh the model list or press Test the connection: a request for the model list is sent to the service together with your API key.
 - When you ask for a summary: the content of the chat is sent to the selected service so it can write the summary.
 - When web search is on: the service may search the internet based on your message. The service does the searching, not Köprü.
+- When you press Check for a new version: Köprü asks the release page on GitHub for the newest version number. No information about you, no chats and no keys are sent. Like any website, GitHub can see the IP address of the connection. The app never does this check on its own.
 
-These connections use encrypted HTTPS. If you add a custom provider with an address that starts with http, that connection is not encrypted; use this only for servers on your own network.
+These connections use encrypted HTTPS. If you add a custom provider with an address that starts with http, that connection is not encrypted. Köprü allows this only for addresses on your home or office network, for example a model running on your own computer; it does not connect to internet addresses without encryption.
 
 Köprü puts no other server in between. The content goes from your phone directly to the service.
 
@@ -55,6 +57,8 @@ Köprü cannot control how services handle your information and cannot be held r
 
 - Internet: to connect to the services you choose.
 - Vibration: for the setting that vibrates while a reply is being written.
+- Notifications: to tell you when a reply is finished. On Android 13 and later you are asked with your first message; if you say no, the app still works and only the notification is missing.
+- Foreground service: so a reply is not cut off when the screen locks or you switch to another app. It runs only while a reply is being written and stops when the reply is finished.
 
 Köprü does not ask for microphone permission. The Dictate button opens your phone's speech recognition service. Your speech is turned into text by that service and reaches Köprü only as text. How the speech recognition service handles your voice depends on its own policy. The same applies when you use your keyboard's microphone.
 
@@ -66,7 +70,11 @@ The Copy button puts text on the phone's clipboard. Depending on your phone's se
 
 ## Backup file
 
-When you create a backup file, your settings, provider addresses and chats are written to one file. You choose where it is saved. The chats in this file are not encrypted, so be careful about where you keep it and who you give it to. API keys are included only when you set a password, and only encrypted with that password.
+When you create a backup file, your settings, instruction profiles, provider addresses and chats are written to one file. You choose where it is saved.
+
+If you set a password, the whole file, your API keys included, is encrypted with AES-256. The encryption key is derived from your password with PBKDF2. There is no fixed key inside the app, so the code being open is not enough to open your backup, and the file cannot be read without the password. If you forget the password, the backup cannot be opened.
+
+If you do not set a password, the backup is not encrypted and holds no API keys. In that case, be careful about where you keep it and who you give it to.
 
 ## Children
 

@@ -1,6 +1,6 @@
 # Gizlilik politikası
 
-Son güncelleme: 19 Aralık 2026
+Son güncelleme: 19 Aralık 2026, sürüm 1.1
 
 Bu politika, Köprü uygulamasının hangi bilgileri nerede tuttuğunu, hangi bilgilerin telefonunuzdan çıktığını ve bu bilgilerin kime gittiğini anlatır. Köprü'yü Semih Uzunoğlu geliştirdi ve kodu açık kaynak olarak yayımlandı. Burada yazılanları kaynak koduna bakarak doğrulayabilirsiniz.
 
@@ -20,7 +20,8 @@ Köprü aşağıdaki bilgileri telefonun uygulamaya ayrılan özel alanında sak
 - Eklenen dosyalar: Bir mesaja eklediğiniz dosyaların uygulamanın okuduğu kopyaları. Resimler küçültülmüş olarak, zip ve ofis belgelerinin içindeki yazılar metin olarak saklanır. Sohbeti sildiğinizde bu kopyalar da silinir.
 - Sağlayıcı bilgileri: Sağlayıcı adresleri, özel sağlayıcı adları ve servislerden alınan model listeleri.
 - API anahtarları: Şifreli olarak saklanır. Ayrıntısı aşağıda.
-- Ayarlar: Dil, tema, yazı boyutu, varsayılan model, yedek model sırası, Talimatlarım metni ve diğer tercihler.
+- Ayarlar: Dil, tema, yazı boyutu, varsayılan model, yedek model sırası, talimat profilleri, gelişmiş ayarlar ve diğer tercihler.
+- Kullanım sayıları: Her yanıt için gönderilen ve alınan token sayısı ve varsa tahmini ücret. Bu sayılar yalnızca telefonda tutulur.
 
 Bu bilgiler uygulamayı silene ya da uygulama içinden silene kadar telefonda kalır.
 
@@ -28,18 +29,19 @@ Bu bilgiler uygulamayı silene ya da uygulama içinden silene kadar telefonda ka
 
 API anahtarları, telefonun Android Keystore adlı güvenli anahtar deposunda üretilen bir anahtarla AES-256 yöntemiyle şifrelenir. Şifreleme anahtarı telefondan dışarı çıkarılamaz. Anahtarlarınız ekranda gösterilmez, yalnızca kayıtlı olup olmadıkları yazar.
 
-Android'in kendi bulut yedeği API anahtarlarını kapsamaz. Telefonlar arası aktarımda da anahtarlar taşınmaz. Uygulama içi yedek dosyasında anahtarların yer alması için sizin bir parola belirlemeniz gerekir; bu durumda anahtarlar o parolayla şifrelenir.
+Android'in kendi bulut yedeği API anahtarlarını kapsamaz. Telefonlar arası aktarımda da anahtarlar taşınmaz. Uygulama içi yedek dosyasında anahtarların yer alması için sizin bir parola belirlemeniz gerekir; bu durumda yedeğin tamamı o parolayla şifrelenir.
 
 ## Telefonunuzdan çıkan bilgiler
 
 Köprü yalnızca sizin bir işlem yapmanız üzerine internete bağlanır. Bağlantılar şunlardır:
 
-- Mesaj gönderdiğinizde: Mesajınız, sohbetin önceki mesajları, eklediğiniz dosyaların içeriği ve doluysa Talimatlarım metni, seçtiğiniz servise gönderilir. Yedek model sırası devreye girerse aynı içerik sıradaki servise gönderilir.
+- Mesaj gönderdiğinizde: Mesajınız, sohbetin önceki mesajları, eklediğiniz dosyaların içeriği, sohbete bir talimat profili seçtiyseniz o profilin metni ve gelişmiş ayarlarda doldurduğunuz değerler, seçtiğiniz servise gönderilir. Yedek model sırası devreye girerse aynı içerik sıradaki servise gönderilir.
 - Model listesini yenilediğinizde ya da Bağlantıyı dene'ye bastığınızda: Servise API anahtarınızla birlikte model listesi isteği gönderilir.
 - Özet istediğinizde: Sohbetin içeriği özet çıkarılması için seçili servise gönderilir.
 - Web araması açıkken: Servis, sizin mesajınıza göre internette arama yapabilir. Aramayı servis yapar, Köprü yapmaz.
+- Yeni sürümü denetle düğmesine bastığınızda: Köprü, GitHub'daki sürüm sayfasından en yeni sürümün numarasını ister. Bu istekte sizinle ilgili hiçbir bilgi, sohbet ya da anahtar gönderilmez. GitHub, her web sitesi gibi bağlantının IP adresini görebilir. Uygulama bu denetimi kendiliğinden hiçbir zaman yapmaz.
 
-Bu bağlantılar şifreli HTTPS ile yapılır. Özel sağlayıcı eklerken http ile başlayan bir adres yazarsanız bağlantı şifresiz olur; bunu yalnızca kendi ağınızdaki sunucular için kullanın.
+Bu bağlantılar şifreli HTTPS ile yapılır. Özel sağlayıcı eklerken http ile başlayan bir adres yazarsanız bağlantı şifresiz olur. Köprü buna yalnızca ev ya da iş ağınızdaki adreslerde, örneğin kendi bilgisayarınızda çalışan bir model için izin verir; internetteki adreslere şifresiz bağlanmaz.
 
 Köprü bu bağlantıların hiçbirinde araya başka bir sunucu koymaz. İçerik telefonunuzdan doğrudan servise gider.
 
@@ -55,6 +57,8 @@ Köprü servislerin bilgilerinizi nasıl işlediğini denetleyemez ve bundan sor
 
 - İnternet: Seçtiğiniz servislere bağlanmak için.
 - Titreşim: Yanıt yazılırken titreşimle haber verme ayarı için.
+- Bildirim: Yanıt bittiğinde haber vermek için. Android 13 ve sonrasında ilk mesajınızda sorulur; vermezseniz uygulama yine çalışır, yalnızca bildirim gelmez.
+- Ön plan hizmeti: Ekran kilitlendiğinde ya da başka bir uygulamaya geçtiğinizde yanıtın kesilmemesi için. Yalnızca bir yanıt yazılırken çalışır ve yanıt bitince kapanır.
 
 Köprü mikrofon izni istemez. Dikte düğmesi, telefonunuzun ses tanıma hizmetini açar. Konuşmanız o hizmet tarafından yazıya çevrilir ve Köprü'ye yalnızca yazı olarak gelir. Ses tanıma hizmetinin sesinizi nasıl işlediği o hizmetin politikasına bağlıdır. Klavyenizin mikrofonunu kullandığınızda da durum aynıdır.
 
@@ -66,7 +70,11 @@ Kopyala düğmesi metni telefonun panosuna alır. Panodaki metne, telefonunuzun 
 
 ## Yedek dosyası
 
-Yedek dosyası oluşturduğunuzda ayarlarınız, sağlayıcı adresleriniz ve sohbetleriniz tek bir dosyaya yazılır. Dosyayı nereye kaydedeceğinizi siz seçersiniz. Bu dosyadaki sohbetler şifrelenmez; dosyayı kime verdiğinize ve nerede sakladığınıza dikkat edin. API anahtarları yalnızca parola belirlediğinizde ve o parolayla şifrelenmiş olarak yedeğe girer.
+Yedek dosyası oluşturduğunuzda ayarlarınız, talimat profilleriniz, sağlayıcı adresleriniz ve sohbetleriniz tek bir dosyaya yazılır. Dosyayı nereye kaydedeceğinizi siz seçersiniz.
+
+Parola belirlerseniz dosyanın tamamı, API anahtarlarınız dahil, AES-256 yöntemiyle şifrelenir. Şifreleme anahtarı, PBKDF2 yöntemiyle sizin parolanızdan türetilir. Uygulamanın içinde sabit bir anahtar yoktur; bu yüzden kodun açık olması yedeğinizi açmaya yetmez ve parola olmadan dosya okunamaz. Parolayı unutursanız yedek açılamaz.
+
+Parola belirlemezseniz yedek şifresiz olur ve API anahtarları yedeğe girmez. Bu durumda dosyayı kime verdiğinize ve nerede sakladığınıza dikkat edin.
 
 ## Çocuklar
 

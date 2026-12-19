@@ -21,21 +21,28 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 - Her sağlayıcının kendi adresi ve anahtarı vardır. Anahtarlar, Android Keystore'da tutulan bir anahtarla şifrelenir.
 - Model listeleri servislerden alınır ve içinde arama yapılabilir. Model adı elle de yazılabilir.
 - Her sağlayıcı için Bağlantıyı dene düğmesi.
-- Yedek model sırası: model yoğunsa, bakiyesi bittiyse, sınıra takıldıysa ya da kaldırıldıysa listedeki sıradaki model devreye girer ve geçiş söylenir.
+- Yedek model sırası: model yoğunsa, bakiyesi bittiyse, sınıra takıldıysa ya da kaldırıldıysa listedeki sıradaki model devreye girer ve geçiş söylenir. Ücretsiz modelden ücretli modele geçmeden önce sorulur.
+- Ollama ya da LM Studio gibi yerel sunuculara şifresiz http ile bağlanma; yalnızca ev ve iş ağı adreslerinde izinli.
 - Destekleyen servislerde (Gemini, OpenRouter, Claude) sohbet başına açılıp kapanan web araması.
 
 ### Sohbet
 
 - Yanıtlar Markdown'dan Android'in kendi öğelerine çevrilir: gerçek başlıklar, listeler, alıntılar, işaretleri okunmayan kalın ve eğik yazı, kendi kutusunda duran ve Kopyala ile Dosya olarak kaydet düğmeleri olan kod parçaları (doğru dosya uzantısıyla), sütun adlarıyla satır satır okunan tablolar.
 - Yanıt yazılırken ekran okuyucu her kelimeyle bölünmez: metin geldikçe hafif bir ses ya da titreşim olur, biten yanıt odağı oynatmadan bir kez okunur.
-- Son yanıtı oku, Kopyala, Paylaş, Durdur, Yeniden üret, Düzenle ve yeniden gönder, yanıtı metin ya da Markdown dosyası olarak kaydetme, sohbetin tamamını kaydetme.
+- Her mesajda tek bir Seçenekler düğmesi. Aynı işlemler (kopyalama, paylaşma, sesli okuma, kaydetme, yeniden üretme, düzenleyip yeniden gönderme, silme, bu mesajdan yeni sohbet açma) mesajın her parçasında ekran okuyucunun eylemler menüsünde de yer alır.
+- Sohbet ekranında Son yanıtı oku ve Durdur. Uzun yanıtlar tek bir okumanın parçaları olarak verilir, yarıda kesilmez.
+- Her yanıt ve sohbetin tamamı için token sayısı; servis fiyat yayımlıyorsa tahmini ücret; çok büyük isteklerde uyarı.
+- Sohbet başına seçilen talimat profilleri (örneğin Kodlama ya da Kısa cevap). Başta hiç profil yoktur; siz eklemedikçe modele talimat gönderilmez.
+- Gelişmiş ayarlar: sıcaklık, en fazla yanıt uzunluğu ve düşünme seviyesi.
+- Ekran kilitlendiğinde yanıt ön plan hizmetiyle sürer; bitince bildirim gelir.
+- Sohbetin tamamını Markdown ya da düz metin olarak kaydetme ve paylaşma.
 - Düşünen modellerin düşünme metni kapalı gelen ayrı bir bölümde durur.
 - Türkçe karakterlere takılmayan arama, yeniden adlandırma, sabitleme ve silme özellikli sohbet listesi. Her sohbet kendi modelini hatırlar.
 - Sohbet modelin sınırına yaklaşınca uyarı çıkar; uzun sohbet özetlenip yeni sohbette sürdürülebilir.
 
 ### Dosyalar
 
-- Metin ve kod dosyaları, zip arşivleri (telefonda açılır, içindeki metin dosyaları tek tek gönderilir), Word, Excel, PowerPoint ve OpenDocument belgeleri (yazıları çıkarılır), resimler ve PDF dosyaları.
+- Metin ve kod dosyaları, zip arşivleri (telefonda açılır, içindeki metin dosyaları tek tek gönderilir; derleme, bağımlılık ve sürüm kontrol klasörleri ile metin olmayan dosyalar atlanır; aşırı büyük arşivlere karşı sınırlar vardır), Word, Excel, PowerPoint ve OpenDocument belgeleri (yazıları çıkarılır), resimler ve PDF dosyaları.
 - Sabit boyut sınırı yok: dosyalar seçili modele sığdıkça eklenir; sığmayanlar listelenir, seçilip ayrı bir mesajla gönderilebilir.
 - Resim ya da PDF içeren mesajlar için ayrı bir görsel ve belge modeli seçilebilir.
 - Paylaşım hedefi: herhangi bir uygulamadan Köprü'ye yazı ve dosya gönderilebilir.
@@ -64,7 +71,8 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 
 - Sunucu, reklam, kullanım istatistiği ve takip yok.
 - Sohbetler telefonda kalır. İstekler telefondan doğrudan seçtiğiniz servise gider.
-- Tek dosyalık yedekleme ve geri yükleme. API anahtarları yalnızca parola belirlerseniz yedeğe girer ve o parolayla şifrelenir.
+- Tek dosyalık yedekleme ve geri yükleme. Parola belirlerseniz dosyanın tamamı şifrelenir (PBKDF2 ve AES-256-GCM, uygulamada sabit anahtar yok) ve API anahtarlarını da içerir; parolasız yedekte anahtar yoktur. Geri yüklerken birleştirme ya da değiştirme seçilebilir.
+- Yalnızca düğmeye basınca yapılan, bu deponun sürümlerine bakan güncelleme denetimi.
 
 ## Derleme
 

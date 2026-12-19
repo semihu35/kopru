@@ -21,21 +21,28 @@ Requirements: Android 8.0 (API 26) or newer.
 - Each provider has its own address and key. Keys are encrypted with a key kept in Android Keystore.
 - Model lists are fetched from each service and can be searched. Models can also be typed by name.
 - Test the connection button for every provider.
-- Fallback order: when a model is busy, out of quota, rate limited or gone, the next model in your list takes over and the switch is announced.
+- Fallback order: when a model is busy, out of quota, rate limited or gone, the next model in your list takes over and the switch is announced. Switching from a free model to a paid one asks first.
+- Local servers such as Ollama or LM Studio over plain http, allowed only for private network addresses.
 - Web search where the service supports it (Gemini, OpenRouter, Claude), switched per chat.
 
 ### Chat
 
 - Replies are rendered from Markdown into native views: real headings, lists, quotes, bold and italic without the marks, code blocks in their own boxes with Copy and Save as a file (with the right file extension), and tables read row by row with column names.
 - Streaming replies do not flood the screen reader: a soft sound or vibration plays while text arrives, and the finished reply is read once without moving focus.
-- Read last reply, Copy, Share, Stop, Regenerate, Edit and resend, save a reply as a text or Markdown file, save a whole chat.
+- One Options button per message. The same actions (copy, share, read aloud, save, regenerate, edit and resend, delete, start a new chat from this message) are also exposed as accessibility actions on every part of the message.
+- Read last reply and Stop on the chat screen. Long replies are read in parts within one announcement so they are never cut off.
+- Token count for every reply and for the whole chat, with the estimated cost when the service publishes prices; a warning for very large requests.
+- Instruction profiles (for example Coding or Short answers) chosen per chat. None exist at first, so no instructions are sent unless you add one.
+- Advanced settings: temperature, maximum reply length and thinking level.
+- Replies continue in a foreground service when the screen locks; a notification says when they are finished.
+- Export or share a whole chat as Markdown or plain text.
 - Thinking output from reasoning models is shown in a collapsed section.
 - Chat list with search (accent-insensitive), rename, pin and delete. Each chat keeps its own model.
 - Context awareness: a notice appears when a chat nears the model's limit, and a long chat can be summarized into a new one.
 
 ### Files
 
-- Text and code files, zip archives (opened on the phone, text files sent one by one), Word, Excel, PowerPoint and OpenDocument files (text extracted), images and PDF files.
+- Text and code files, zip archives (opened on the phone, text files sent one by one; build, dependency and version control folders and binary files are skipped; limits against oversized archives), Word, Excel, PowerPoint and OpenDocument files (text extracted), images and PDF files.
 - No fixed size limit: files are added while they fit the selected model; files that do not fit are listed and can be picked and sent in another message.
 - A separate image and document model can be chosen for messages with images or PDF files.
 - Share target: send text and files to Köprü from any app.
@@ -64,7 +71,8 @@ Requirements: Android 8.0 (API 26) or newer.
 
 - No server, no ads, no analytics, no tracking.
 - Chats stay on the phone. Requests go directly from the phone to the provider you chose.
-- Backup and restore in a single file. API keys are included only if you set a password, and they are encrypted with it.
+- Backup and restore in a single file. With a password, the whole file is encrypted (PBKDF2 and AES-256-GCM, no fixed key in the app) and includes the API keys; without one, no keys are included. Restore can merge or replace.
+- Update check against this repository's releases, only when you press the button.
 
 ## Building
 

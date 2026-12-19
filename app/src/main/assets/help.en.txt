@@ -56,6 +56,8 @@ Custom providers are for services that work the same way as the OpenAI API. Many
 
 You can change a custom provider's name on the same screen, or remove it completely with Delete provider.
 
+You can also connect to a model running on your own computer, such as Ollama or LM Studio. Type the computer's address on your home network, for example one that starts with http and continues with 192.168. Unencrypted http is only allowed for addresses on your home or office network. If you type http for a service on the internet, the app does not connect and tells you why.
+
 ## Choosing a model
 
 Choosing a model takes two steps. First you pick one of the providers that has a key, then one of that provider's models.
@@ -81,12 +83,14 @@ The switch happens before the reply starts. If the connection drops after part o
 
 If you do not want this, turn off Switch to the next model when one does not answer in Settings.
 
+If the switch would go from a free model to a paid one, the app asks first. If you agree, the paid model continues; if not, the reply stops there. To skip this question, turn off Ask before switching from a free model to a paid one in Settings. Whether a model is paid is judged from the price the service publishes, or from whether the service offers free use.
+
 ## Chat screen
 
 When a chat opens, your screen reader reads its name. The items on the screen, from top to bottom:
 
 - Model button: tells you which model the chat uses. Press it to open the model screen.
-- Chat options: rename, change model, summarize into a new chat, save the chat as a file and delete the chat.
+- Chat options: rename, change model, choose an instruction profile, usage, summarize into a new chat, save the chat as a file, share the chat and delete the chat.
 - Web search switch: shown only for providers that support web search.
 - Messages: the whole chat. See Reading replies for details.
 - Message box.
@@ -111,7 +115,21 @@ Replies are not shown as one long text. Every paragraph, list item and heading i
 
 Screen readers use the right voice when they know a text's language. Köprü marks every piece of interface text as Turkish or English. It also guesses the language of each reply and marks it. When the language is unclear, the reply is left unmarked and your screen reader uses its own default voice.
 
-Below each reply are Copy, Share and More options buttons. The More options menu has Read aloud, Save as text file, Save as Markdown file and, for the last reply, Regenerate.
+Each message ends with a single button: Reply options for replies and Message options for your own messages. So when you move through the history, each message adds only one stop.
+
+The Reply options menu has Copy, Share, Read aloud, Save as text file, Save as Markdown file, Copy the thinking when there is thinking, Regenerate on the last reply, Delete this message and Start a new chat from here. The Message options menu has Edit and resend, Copy, Share, Delete this message and Start a new chat from here.
+
+The same actions are also in your screen reader's actions menu. While you are on any part of a message, such as a paragraph or its heading, open the actions menu and pick the action without going to the button. In TalkBack this is the Actions section of the screen reader menu.
+
+## Usage and cost
+
+Below each reply you see how many tokens were sent and received for it. A token is the unit models use to measure text; think of it as a few pieces of a word. If the service publishes prices, the approximate cost is shown in dollars. For free models you are told it was free.
+
+Some services report these numbers themselves. Where they do not, the numbers are the app's estimate and the line starts with Estimated. The exact amount is always on your account page on the service's own website.
+
+Usage in the Chat options menu shows the tokens used in the whole chat and the total cost of the replies whose price is known.
+
+When a single reply sends a very large amount of text, the app warns you. Long chats and large files cost more because they are sent again with every message; in that case, summarizing the chat and continuing in a new one is cheaper.
 
 ## While a reply is written
 
@@ -122,6 +140,10 @@ When the reply is finished, it is read once in full. This does not move your foc
 The Read last reply button reads the latest reply in the chat again whenever you want.
 
 You can stop a reply with the Stop button. Whatever arrived until then is kept.
+
+Very long replies are read without being cut off. The app splits a long reply at paragraph and sentence ends and hands the parts to the screen reader in order, as one reading.
+
+While a reply is being written you can lock the screen or switch to another app; the reply keeps coming. Meanwhile a silent notification shows that a reply is being written. When the reply is finished and the chat is not on screen, a The reply is ready notification arrives. Tapping it opens the chat. If you do not want this notification, turn off Send a notification when a reply is finished in Settings. On Android 13 and later the app asks for notification permission with your first message.
 
 ## Typing by voice
 
@@ -140,7 +162,7 @@ Köprü has no voice conversation mode. Replies are read by your own screen read
 The Attach file button opens the phone's file picker. You can pick several files at once. Attached files are listed above the message box, each with a button that removes it.
 
 - Text and code files: their content is sent with your message.
-- Zip files: opened on the phone. Each text or code file inside is sent separately, with its folder path as part of the name. Files that cannot be read as text, such as images, audio and programs, are skipped. Build folders and version control folders are skipped too.
+- Zip files: opened on the phone. Each text or code file inside is sent separately, with its folder path as part of the name. Files that are not text, such as images, audio, archives and programs, are skipped. Build folders, dependency folders such as node_modules and version control folders such as .git are skipped too. To protect the phone, the rest of an archive with more than 5000 files, or one that grows very large when opened, is not read, and you are told.
 - Word, Excel, PowerPoint and LibreOffice documents: their text is extracted and sent.
 - Images: made smaller and sent to the model. This needs a model that reads images.
 - PDF files: Claude and Gemini read PDF files directly. For other services, pages are turned into images and the first 20 pages are sent. This also needs a model that reads images.
@@ -161,7 +183,7 @@ As a chat grows, the model reads the whole history again with every message. Whe
 
 Some models think before they answer and send that thinking too. Köprü shows it above the reply under the Thinking heading. The section starts collapsed. Tap the heading to expand it and tap again to collapse it. Your screen reader tells you its state.
 
-Copy the thinking in the More options menu puts this text on the clipboard.
+Copy the thinking in the Reply options menu puts this text on the clipboard.
 
 ## Web search
 
@@ -171,13 +193,17 @@ The switch appears only for providers that support it: Gemini, OpenRouter and Cl
 
 Some services charge extra for web search. Check the price on the service's own website.
 
-## Editing and regenerating
+## Editing, deleting and branching
 
-Each message you send has Edit and resend and Copy buttons below it.
+These actions are on the message's options button and in the screen reader's actions menu.
 
-When you press Edit and resend, the message text goes back into the box and its attachments are added again. The screen tells you that you are editing. When you send it, that message and the replies after it are removed and your new message takes its place. To give up, press Cancel editing.
+When you choose Edit and resend, the message text goes back into the box and its attachments are added again. The screen tells you that you are editing. When you send it, that message and the replies after it are removed and your new message takes its place. To give up, press Cancel editing.
 
-If you do not like the last reply, Regenerate in the More options menu gets a new reply to the same message. The old reply is removed.
+If you do not like the last reply, Regenerate gets a new reply to the same message. The old reply is removed.
+
+Delete this message removes only that message from the chat. The messages after it stay. A deleted message cannot be brought back.
+
+Start a new chat from here copies the chat up to that message into a new chat. The old chat stays as it is. This helps when you want to take a topic in a different direction. The new chat's name ends with branch.
 
 Replies that failed have Try again, Technical details and Change model buttons below them.
 
@@ -189,6 +215,8 @@ Replies that failed have Try again, Technical details and Change model buttons b
 - Save as Markdown file: saves it with its heading and list marks.
 - Save as a file in a code box: saves the code with the right extension for its language. Kotlin code is saved as .kt and Python code as .py. You can change the file name on the save screen.
 - Save chat as a file: writes the whole chat to one Markdown file.
+- Save chat as a text file: writes the whole chat as plain text without formatting marks.
+- Share chat: sends the whole chat as plain text to another app.
 
 When saving, the phone's own save screen opens and you choose where the file goes.
 
@@ -196,13 +224,33 @@ When saving, the phone's own save screen opens and you choose where the file goe
 
 In another app, press Share and choose Köprü. Shared text goes into the message box and files are attached, in a new chat. You can change the text or add a question before sending.
 
-## My instructions
+## Instruction profiles
 
-What you write in the My instructions box in Settings is sent to the model in every chat. For example, you can say that you want short answers, which language to write in, or how you want to be spoken to.
+An instruction profile is text sent to the model throughout a chat. For example, a profile called Coding could say "Give code with explanations", and one called Short answers could say "Answer briefly, in bullet points".
 
-The box starts empty. As long as it stays empty, Köprü sends no instructions to the model; there is no hidden instruction in the background either. You decide which language the model answers in through what you write.
+You manage profiles with the Instruction profiles button in Settings. Add profile lets you type a name and an instruction and save it. Each profile has Edit, Make default and Delete buttons below it. The default profile is chosen automatically for new chats.
 
-Press Save instructions to keep them. Clearing the box and saving removes the instructions.
+You can change a chat's profile with Instruction profile in the Chat options menu. There is also a No instructions choice there.
+
+When the app is first installed there are no profiles. Chats without a profile send no instructions to the model; there is no hidden instruction in the background either. You decide which language the model answers in through what you write.
+
+If you wrote something in the My instructions box in Köprü 1.0, that text becomes a profile called My instructions and is made the default.
+
+## Advanced settings
+
+The Advanced settings section in Settings starts collapsed. Tap its title to open it. These settings apply to all chats, and when left empty the model's own default is used.
+
+- Temperature: a number between 0 and 2. A low value gives more consistent replies, a high value more varied ones.
+- Maximum reply length: the most tokens a reply may have. If long replies are cut short, raise this number or leave it empty.
+- Thinking level: how much thinking models think. A higher level makes replies slower and uses more tokens.
+
+Not every model supports every setting. A model that does not may return an error; in that case reset the settings with Restore defaults.
+
+## Updates
+
+Check for a new version in Settings looks at Köprü's release page on GitHub. If there is a newer version, you hear its number and a Download the APK button appears. When you open and install the downloaded file, your settings and chats stay in place.
+
+The app never checks for a new version on its own. It only checks when you press the button.
 
 ## Language, theme and text size
 
@@ -212,11 +260,16 @@ In the Theme section you can choose light, dark or the same as the phone. Text s
 
 ## Backup and restore
 
-Create a backup file in Settings writes your settings, provider addresses, fallback order and all your chats to a single file. The attached files themselves are not included; only their names are kept.
+Create a backup file in Settings writes your settings, instruction profiles, provider addresses, fallback order and all your chats to a single file. The attached files themselves are not included; only their names are kept.
 
-To include your API keys, type a password when you create the backup. The keys are encrypted with it and cannot be opened without it. If you forget the password, the keys cannot be recovered and you need to get them again from the services. If you leave the password empty, the keys are not included at all.
+If you type a password when creating the backup, the whole file, chats and API keys included, is encrypted with that password. The encryption key is derived from your password; there is no fixed key in the app. So someone who gets the file cannot read anything without the password. If you forget the password, the backup cannot be opened. If you leave the password empty, the backup is not encrypted and holds no API keys at all.
 
-Restore from backup lets you pick the file. If the backup contains keys, you are asked for the password. Restoring does not delete your current chats; it adds the chats from the backup. If the same chat exists in both, the version in the backup is used.
+Restore from backup lets you pick the file. If the backup is encrypted, you are asked for the password. Then you get two choices:
+
+- Merge: the chats on the phone stay and the ones in the backup are added. If the same chat is in both, the version in the backup is used.
+- Replace: all chats on the phone are deleted and the ones in the backup are loaded. This asks for confirmation.
+
+Backups made with Köprü 1.0 can be restored too. A backup made with a newer version asks you to update the app first.
 
 Use this when you move to a new phone. The phone's own backup system does not carry API keys, for security reasons.
 
