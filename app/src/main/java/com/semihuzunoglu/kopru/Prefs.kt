@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Simple app settings. API keys are not kept here in plain text; see [Keys]. */
+/** App settings. API keys are not kept here; see [Providers]. */
 object Prefs {
     private lateinit var sp: SharedPreferences
 
@@ -18,25 +18,65 @@ object Prefs {
     private fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
     private fun putBool(k: String, v: Boolean) = sp.edit().putBoolean(k, v).apply()
 
-    /** "tr", "en" or "" when the user has not chosen yet. */
-    var language: String
-        get() = str("language", "")
-        set(v) = put("language", v)
-
     /** "system", "light", "dark" */
     var theme: String
         get() = str("theme", "system")
         set(v) = put("theme", v)
+
+    /** "normal", "large", "larger" */
+    var textSize: String
+        get() = str("text_size", "normal")
+        set(v) = put("text_size", v)
 
     /** "sound", "vibrate", "off" */
     var writingFeedback: String
         get() = str("writing_feedback", "sound")
         set(v) = put("writing_feedback", v)
 
-    /** Kept only to move the single instructions box of version 1.0 into a profile. */
-    private var legacyInstructions: String
-        get() = str("instructions", "")
-        set(v) = put("instructions", v)
+    var notifyDone: Boolean
+        get() = bool("notify_done", true)
+        set(v) = putBool("notify_done", v)
+
+    var askedNotifications: Boolean
+        get() = bool("asked_notifications", false)
+        set(v) = putBool("asked_notifications", v)
+
+    var askBeforePaid: Boolean
+        get() = bool("ask_before_paid", true)
+        set(v) = putBool("ask_before_paid", v)
+
+    var useFallback: Boolean
+        get() = bool("use_fallback", true)
+        set(v) = putBool("use_fallback", v)
+
+    /** Advanced settings; empty means the model's own default. */
+    var temperature: String
+        get() = str("temperature", "")
+        set(v) = put("temperature", v)
+
+    var maxTokens: String
+        get() = str("max_tokens", "")
+        set(v) = put("max_tokens", v)
+
+    /** "", "low", "medium", "high" */
+    var reasoning: String
+        get() = str("reasoning", "")
+        set(v) = put("reasoning", v)
+
+    var defaultModel: ModelRef?
+        get() = ModelRef.parse(str("default_model", ""))
+        set(v) = put("default_model", v?.encode() ?: "")
+
+    var visionModel: ModelRef?
+        get() = ModelRef.parse(str("vision_model", ""))
+        set(v) = put("vision_model", v?.encode() ?: "")
+
+    var fallback: List<ModelRef>
+        get() {
+            val arr = try { JSONArray(str("fallback", "[]")) } catch (e: Exception) { JSONArray() }
+            return (0 until arr.length()).mapNotNull { ModelRef.parse(arr.optString(it)) }
+        }
+        set(v) = put("fallback", JSONArray(v.map { it.encode() }).toString())
 
     @Volatile private var profileCache: List<Profile>? = null
 
@@ -57,112 +97,74 @@ object Prefs {
         get() { migrate(); return str("default_profile", "") }
         set(v) = put("default_profile", v)
 
+    fun profile(id: String?): Profile? = if (id.isNullOrEmpty()) null else profiles.firstOrNull { it.id == id }
+
+    /** Version 1.0 had a single instructions box; its text becomes a profile once. */
     private fun migrate() {
         if (bool("profiles_migrated", false)) return
         putBool("profiles_migrated", true)
-        val old = legacyInstructions.trim()
+        val old = str("instructions", "").trim()
         if (old.isNotEmpty()) {
-            val p = Profile(name = Strings.get(R.string.my_instructions), text = old)
+            val p = Profile(name = "Talimatlarım", text = old)
             put("profiles", JSONArray(listOf(p.toJson())).toString())
             profileCache = null
             put("default_profile", p.id)
-            legacyInstructions = ""
+            sp.edit().remove("instructions").apply()
         }
     }
 
-    fun profile(id: String?): Profile? = if (id.isNullOrEmpty()) null else profiles.firstOrNull { it.id == id }
-
-    var askBeforePaid: Boolean
-        get() = bool("ask_before_paid", true)
-        set(v) = putBool("ask_before_paid", v)
-
-    /** Advanced settings; empty means the model's own default. */
-    var temperature: String
-        get() = str("temperature", "")
-        set(v) = put("temperature", v)
-
-    var maxTokens: String
-        get() = str("max_tokens", "")
-        set(v) = put("max_tokens", v)
-
-    /** "", "low", "medium", "high" */
-    var reasoning: String
-        get() = str("reasoning", "")
-        set(v) = put("reasoning", v)
-
-    var notifyDone: Boolean
-        get() = bool("notify_done", true)
-        set(v) = putBool("notify_done", v)
-
-    var textSize: String
-        get() = str("text_size", "normal")
-        set(v) = put("text_size", v)
-
-    var defaultModel: ModelRef?
-        get() = ModelRef.parse(str("default_model", ""))
-        set(v) = put("default_model", v?.encode() ?: "")
-
-    var visionModel: ModelRef?
-        get() = ModelRef.parse(str("vision_model", ""))
-        set(v) = put("vision_model", v?.encode() ?: "")
-
-    var fallback: List<ModelRef>
-        get() {
-            val arr = try { JSONArray(str("fallback", "[]")) } catch (e: Exception) { JSONArray() }
-            return (0 until arr.length()).mapNotNull { ModelRef.parse(arr.optString(it)) }
-        }
-        set(v) = put("fallback", JSONArray(v.map { it.encode() }).toString())
-
-    var useFallback: Boolean
-        get() = bool("use_fallback", true)
-        set(v) = putBool("use_fallback", v)
-
     fun toJson(): JSONObject = JSONObject().apply {
-        put("language", language)
         put("theme", theme)
+        put("text_size", textSize)
         put("writing_feedback", writingFeedback)
-        put("profiles", JSONArray(profiles.map { it.toJson() }))
-        put("default_profile", defaultProfile)
+        put("notify_done", notifyDone)
         put("ask_before_paid", askBeforePaid)
+        put("use_fallback", useFallback)
         put("temperature", temperature)
         put("max_tokens", maxTokens)
         put("reasoning", reasoning)
-        put("notify_done", notifyDone)
-        put("text_size", textSize)
         put("default_model", defaultModel?.encode() ?: "")
         put("vision_model", visionModel?.encode() ?: "")
         put("fallback", JSONArray(fallback.map { it.encode() }))
-        put("use_fallback", useFallback)
+        put("profiles", JSONArray(profiles.map { it.toJson() }))
+        put("default_profile", defaultProfile)
     }
 
-    fun fromJson(o: JSONObject) {
-        if (o.has("language")) language = o.optString("language")
-        if (o.has("theme")) theme = o.optString("theme", "system")
-        if (o.has("writing_feedback")) writingFeedback = o.optString("writing_feedback", "sound")
-        if (o.has("instructions") && !o.has("profiles")) {
+    /**
+     * Restores settings from a backup. With [merge] the settings on this phone stay as they are;
+     * only instruction profiles the phone does not have yet are added.
+     */
+    fun fromJson(o: JSONObject, merge: Boolean) {
+        val backupProfiles = mutableListOf<Profile>()
+        o.optJSONArray("profiles")?.let { a -> for (i in 0 until a.length()) backupProfiles.add(Profile.from(a.getJSONObject(i))) }
+        if (!o.has("profiles")) {
             val t = o.optString("instructions").trim()
-            if (t.isNotEmpty()) {
-                val p = Profile(name = Strings.get(R.string.my_instructions), text = t)
-                profiles = profiles + p
-                defaultProfile = p.id
-            }
+            if (t.isNotEmpty()) backupProfiles.add(Profile(name = "Talimatlarım", text = t))
         }
-        o.optJSONArray("profiles")?.let { a -> profiles = (0 until a.length()).map { Profile.from(a.getJSONObject(it)) } }
-        if (o.has("default_profile")) defaultProfile = o.optString("default_profile")
+        if (merge) {
+            val have = profiles.map { it.id }.toSet()
+            val add = backupProfiles.filter { it.id !in have }
+            if (add.isNotEmpty()) profiles = profiles + add
+            return
+        }
+        if (o.has("theme")) theme = o.optString("theme", "system")
+        if (o.has("text_size")) textSize = o.optString("text_size", "normal")
+        if (o.has("writing_feedback")) writingFeedback = o.optString("writing_feedback", "sound")
+        if (o.has("notify_done")) notifyDone = o.optBoolean("notify_done", true)
         if (o.has("ask_before_paid")) askBeforePaid = o.optBoolean("ask_before_paid", true)
+        if (o.has("use_fallback")) useFallback = o.optBoolean("use_fallback", true)
         if (o.has("temperature")) temperature = o.optString("temperature")
         if (o.has("max_tokens")) maxTokens = o.optString("max_tokens")
         if (o.has("reasoning")) reasoning = o.optString("reasoning")
-        if (o.has("notify_done")) notifyDone = o.optBoolean("notify_done", true)
-        if (o.has("text_size")) textSize = o.optString("text_size", "normal")
         if (o.has("default_model")) defaultModel = ModelRef.parse(o.optString("default_model"))
         if (o.has("vision_model")) visionModel = ModelRef.parse(o.optString("vision_model"))
         o.optJSONArray("fallback")?.let { a -> fallback = (0 until a.length()).mapNotNull { ModelRef.parse(a.optString(it)) } }
-        if (o.has("use_fallback")) useFallback = o.optBoolean("use_fallback", true)
+        profiles = backupProfiles
+        defaultProfile = o.optString("default_profile").takeIf { id -> backupProfiles.any { it.id == id } } ?: ""
     }
 }
 
-/** A provider id plus a model id, e.g. "openrouter" + "meta-llama/llama-3.3-70b-instruct:free". */
+/** A provider id plus a model id, e.g. "openrouter" + "deepseek/deepseek-r1:free". */
 data class ModelRef(val provider: String, val model: String) {
     fun encode() = "$provider\u0001$model"
 
@@ -176,7 +178,7 @@ data class ModelRef(val provider: String, val model: String) {
     }
 }
 
-/** A saved set of instructions, such as "Coding" or "Short answers". */
+/** A saved set of instructions, such as "Kodlama" or "Kısa cevap". */
 data class Profile(val id: String = java.util.UUID.randomUUID().toString().take(8), val name: String, val text: String) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("text", text)
 

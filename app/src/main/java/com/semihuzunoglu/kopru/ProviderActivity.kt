@@ -2,173 +2,160 @@ package com.semihuzunoglu.kopru
 
 import android.content.ClipboardManager
 import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import android.text.InputType
-import android.view.View
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
-import com.google.android.material.materialswitch.MaterialSwitch
+import androidx.appcompat.widget.SwitchCompat
 
-/** Address, key, connection test and model list for one provider. */
+/** Address, key, connection test and model list of one provider. */
 class ProviderActivity : BaseActivity() {
     companion object {
         const val EXTRA_ID = "provider"
     }
 
     private lateinit var p: ProviderDef
-    private lateinit var body: LinearLayout
     private lateinit var url: EditText
     private lateinit var key: EditText
     private var name: EditText? = null
     private lateinit var keyState: TextView
     private lateinit var status: TextView
+    private var deleted = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val found = Providers.get(intent.getStringExtra(EXTRA_ID) ?: "")
-        if (found == null) { finish(); return }
+        if (found == null) {
+            finish()
+            return
+        }
         p = found
-        title = Text.span(p.name, c = this)
-        body = scrollPage().second
-        body.addView(Ui.heading(this, p.name, 1))
-        if (p.id == "evren") body.addView(Ui.text(this, str(R.string.evren_note)))
-        if (p.custom) body.addView(Ui.text(this, str(R.string.custom_note)))
-
+        val b = page(p.name)
+        if (p.id == "evren") b.addV(makeText("EVREN'in adresi hazır yazılı gelir. API anahtarını EVREN sitesine e-Devlet ile girip oluşturursunuz; anahtar evren_llm_ ile başlar. Sitede kullanım şartlarını bir kez onaylamanız gerekir, yoksa bağlantı kurulmaz. EVREN panelinde başka bir adres görürseniz adres kutusuna onu yazın.", 15f), 12)
         if (p.custom) {
-            val n = Ui.input(this, str(R.string.custom_name_hint), false).apply { setText(p.name) }
-            body.addView(Ui.labelFor(this, str(R.string.provider_name), n))
-            body.addView(n)
-            name = n
+            b.addV(makeText("OpenAI ile uyumlu çalışan herhangi bir servisi buradan ekleyebilirsiniz. Adres genellikle v1 ile biter. Ollama ya da LM Studio gibi ev ağınızdaki bir sunucu için http ile başlayan yerel adres de yazabilirsiniz.", 15f), 12)
+            name = addField("Sağlayıcının adı", InputType.TYPE_CLASS_TEXT, p.name)
         }
-
-        url = Ui.input(this, str(R.string.address_hint), false).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setText(Providers.url(p))
-        }
-        body.addView(Ui.labelFor(this, str(R.string.address), url))
-        body.addView(url)
+        url = addField("Adres", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, Providers.url(p))
         if (p.defaultUrl.isNotEmpty()) {
-            body.addView(Ui.button(this, str(R.string.reset_address)) {
+            b.addV(makeButton("Varsayılan adrese dön") {
                 url.setText(p.defaultUrl)
-                Ui.announce(url, str(R.string.address_reset_done))
+                url.announce("Varsayılan adres yazıldı. Kaydetmeyi unutmayın.")
             })
         }
-
-        key = Ui.input(this, str(R.string.key_hint), false).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        key = addField("API anahtarı. Yeni anahtarı buraya yazın ya da yapıştırın", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        keyState = makeText("", 15f)
+        b.addV(keyState)
+        val show = SwitchCompat(this)
+        show.text = "Yazdığım anahtarı göster"
+        show.textSize = ts(17f)
+        show.setTextColor(clr(R.color.text))
+        show.minHeight = dp(52)
+        show.setOnCheckedChangeListener { _, on ->
+            val sel = key.selectionEnd
+            key.inputType = InputType.TYPE_CLASS_TEXT or if (on) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
+            key.setSelection(sel.coerceIn(0, key.text.length))
         }
-        body.addView(Ui.labelFor(this, str(R.string.api_key), key))
-        body.addView(key)
-        keyState = Ui.text(this, "")
-        body.addView(keyState)
-        body.addView(MaterialSwitch(this).apply {
-            text = l(R.string.show_key)
-            minHeight = dp(48)
-            setOnCheckedChangeListener { _, on ->
-                val sel = key.selectionEnd
-                key.inputType = InputType.TYPE_CLASS_TEXT or if (on) InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_TEXT_VARIATION_PASSWORD
-                key.setSelection(sel.coerceIn(0, key.text.length))
-            }
-        })
-        body.addView(Ui.button(this, str(R.string.paste_key)) {
+        b.addV(show)
+        b.addV(makeButton("Anahtarı panodan yapıştır") {
             val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
             val t = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()?.trim()
-            if (t.isNullOrEmpty()) Ui.announce(key, str(R.string.clipboard_empty))
+            if (t.isNullOrEmpty()) key.announce("Panoda metin yok.")
             else {
                 key.setText(t)
-                Ui.announce(key, str(R.string.key_pasted))
+                key.announce("Anahtar yapıştırıldı. Kaydetmek için Kaydet düğmesine basın.")
             }
         })
-
-        body.addView(Ui.button(this, str(R.string.save)) { save(true) })
-        body.addView(Ui.button(this, str(R.string.test_connection)) { test() })
-        status = Ui.text(this, "")
-        body.addView(status)
-        body.addView(Ui.button(this, str(R.string.delete_key)) {
-            Ui.confirm(this, str(R.string.delete_key_q), null, str(R.string.delete)) {
+        b.addV(makeButton("Kaydet") { save(true) }, 16)
+        b.addV(makeButton("Bağlantıyı dene") { test() })
+        status = makeText("", 15f)
+        b.addV(status)
+        b.addV(makeButton("Anahtarı sil") {
+            confirm("Bu sağlayıcının anahtarı silinsin mi?", null, "Sil") {
                 Providers.setKey(p, null)
                 updateKeyState()
-                Ui.announce(keyState, str(R.string.key_deleted))
+                keyState.announce("Anahtar silindi.")
             }
-        })
+        }, 16)
         if (p.custom) {
-            body.addView(Ui.button(this, str(R.string.delete_provider)) {
-                Ui.confirm(this, str(R.string.delete_provider_q), null, str(R.string.delete)) {
+            b.addV(makeButton("Sağlayıcıyı sil") {
+                confirm("Bu özel sağlayıcı silinsin mi?", null, "Sil") {
+                    deleted = true
                     Providers.removeCustom(p.id)
+                    say(p.name + " silindi.")
                     finish()
                 }
             })
         }
         updateKeyState()
         val count = Providers.models(p).size
-        if (count > 0) Ui.setLabel(status, resources.getQuantityString(R.plurals.models_saved, count, count))
+        if (count > 0) status.text = "Kayıtlı $count model var."
     }
 
     private fun updateKeyState() {
-        Ui.setLabel(keyState, str(if (Providers.hasKey(p)) R.string.key_saved else R.string.key_missing))
+        keyState.text = if (Providers.hasKey(p)) "Kayıtlı bir anahtar var. Değiştirmek için yenisini yazıp kaydedin." else "Henüz anahtar kaydedilmedi."
     }
 
     /** Saves the address and the key. Encrypting the key uses the Android Keystore, so it runs in the background. */
     private fun save(announce: Boolean, then: (() -> Unit)? = null) {
         val u = url.text.toString().trim().trimEnd('/')
         if (u.isNotEmpty() && !u.startsWith("https://") && !u.startsWith("http://")) {
-            Ui.announce(url, str(R.string.address_invalid))
-            Ui.setLabel(status, str(R.string.address_invalid))
+            status.text = "Adres http ya da https ile başlamalı."
+            status.announce(status.text)
             return
         }
         Providers.setUrl(p, u)
-        name?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
+        name?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != p.name }?.let {
             Providers.renameCustom(p.id, it)
             p = Providers.get(p.id) ?: p
-            title = Text.span(p.name, c = this)
+            title = p.name
         }
         val k = key.text.toString().trim()
         if (k.isNotEmpty()) key.text?.clear()
-        lifecycleScope.launch {
-            if (k.isNotEmpty()) withContext(Dispatchers.IO) { Providers.setKey(p, k) }
-            updateKeyState()
-            if (announce) {
-                Ui.setLabel(status, str(R.string.saved))
-                Ui.announce(status, str(R.string.saved))
+        val target = p
+        Bg.run {
+            if (k.isNotEmpty()) Providers.setKey(target, k)
+            Bg.ui {
+                if (isDestroyed) return@ui
+                updateKeyState()
+                if (announce) {
+                    status.text = "Kaydedildi."
+                    status.announce("Kaydedildi.")
+                }
+                then?.invoke()
             }
-            then?.invoke()
         }
     }
 
     private fun test() {
         save(false) {
             if (Providers.url(p).isEmpty()) {
-                Ui.setLabel(status, str(R.string.err_no_address))
-                Ui.announce(status, str(R.string.err_no_address))
+                status.text = Errors.message(ApiException(ErrKind.NO_ADDRESS))
+                status.announce(status.text)
                 return@save
             }
-            Ui.setLabel(status, str(R.string.testing))
-            Ui.announce(status, str(R.string.testing))
+            status.text = "Bağlantı deneniyor."
+            status.announce("Bağlantı deneniyor.")
             Generator.testProvider(p) { list, err ->
-                val msg = if (list != null) {
-                    resources.getQuantityString(R.plurals.test_ok, list.size, list.size)
-                } else str(R.string.test_failed, Errors.message(err!!))
-                Ui.setLabel(status, msg)
-                Ui.announce(status, msg)
+                if (isDestroyed) return@testProvider
+                val msg = if (list != null) "Bağlantı başarılı. ${list.size} model bulundu." else "Bağlantı kurulamadı. " + Errors.message(err!!)
+                status.text = msg
+                status.announce(msg)
             }
         }
     }
 
     override fun onPause() {
         super.onPause()
-        if (::url.isInitialized && Providers.get(p.id) != null) {
-            val u = url.text.toString().trim()
-            if (u.isEmpty() || u.startsWith("http")) Providers.setUrl(p, u.trimEnd('/'))
-            val k = key.text.toString().trim()
-            if (k.isNotEmpty()) {
-                key.text?.clear()
-                val target = p
-                Generator.io { Providers.setKey(target, k) }
-            }
+        // Leaving the screen keeps what was typed.
+        if (!::url.isInitialized || deleted || Providers.get(p.id) == null) return
+        val u = url.text.toString().trim()
+        if (u.isEmpty() || u.startsWith("http")) Providers.setUrl(p, u.trimEnd('/'))
+        name?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != p.name }?.let { Providers.renameCustom(p.id, it) }
+        val k = key.text.toString().trim()
+        if (k.isNotEmpty()) {
+            key.text?.clear()
+            val target = p
+            Bg.run { Providers.setKey(target, k) }
         }
     }
 }

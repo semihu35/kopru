@@ -6,12 +6,12 @@ import android.os.Build
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 
-/** Something shared from another app: the text and files are read, then the app opens as usual. */
+/** Text and files shared from another app, waiting for the chat screen. */
 object SharePayload {
     var text: String = ""
     var files: List<Attachment> = emptyList()
     var skipped: List<String> = emptyList()
-    var pending = false
+    @Volatile var pending = false
 
     fun take(): Triple<String, List<Attachment>, List<String>>? {
         if (!pending) return null
@@ -22,14 +22,13 @@ object SharePayload {
     }
 }
 
+/**
+ * Receives what another app shares. It shows nothing: it reads the files, then opens Köprü in
+ * its own task, through the splash screen.
+ */
 class ShareActivity : AppCompatActivity() {
-    companion object {
-        const val EXTRA_SHARED = "shared"
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = ""
         val text = listOfNotNull(
             intent.getStringExtra(Intent.EXTRA_SUBJECT),
             intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -37,26 +36,29 @@ class ShareActivity : AppCompatActivity() {
         val uris = mutableListOf<Uri>()
         if (intent.action == Intent.ACTION_SEND) uri(intent)?.let { uris.add(it) }
         if (intent.action == Intent.ACTION_SEND_MULTIPLE) uris.addAll(uriList(intent))
-        Thread {
+        val app = applicationContext
+        // The other app's permission to read the files lasts while this screen exists, so they are read first.
+        Bg.run {
             val files = mutableListOf<Attachment>()
             val skipped = mutableListOf<String>()
             uris.forEach { u ->
                 try {
                     val r = Attachments.read(this, u)
-                    files.addAll(r.added); skipped.addAll(r.skipped)
+                    files.addAll(r.added)
+                    skipped.addAll(r.skipped)
                 } catch (e: Exception) {
                     skipped.add(Attachments.displayName(this, u))
                 }
             }
-            runOnUiThread {
+            Bg.ui {
                 SharePayload.text = text
                 SharePayload.files = files
                 SharePayload.skipped = skipped
                 SharePayload.pending = true
-                startActivity(Intent(this, SplashActivity::class.java).putExtra(EXTRA_SHARED, true))
+                app.startActivity(SplashActivity.intent(app, null, shared = true))
                 finish()
             }
-        }.start()
+        }
     }
 
     @Suppress("DEPRECATION")

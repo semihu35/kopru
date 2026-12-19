@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <item name="tag_actions" type="id" />
-    <item name="chat_input" type="id" />
-    <item name="drawer_search" type="id" />
-    <item name="tag_stream" type="id" />
-</resources>

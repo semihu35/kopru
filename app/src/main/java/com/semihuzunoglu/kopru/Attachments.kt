@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -20,6 +22,8 @@ class AttachResult(val added: List<Attachment>, val skipped: List<String>)
 
 object Attachments {
     private const val MAX_TEXT_FILE = 3L * 1024 * 1024
+    /** Bigger PDF files are not taken; they would not fit any model and could fill the phone's memory. */
+    private const val MAX_PDF = 32L * 1024 * 1024
     private const val MAX_IMAGE_SIDE = 2048
 
     private val textExt = setOf(
@@ -41,7 +45,7 @@ object Attachments {
                 if (it.moveToFirst()) name = it.getString(0)
             }
         } catch (e: Exception) { }
-        return name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+        return name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "dosya"
     }
 
     private fun ext(name: String) = name.substringAfterLast('.', "").lowercase()
@@ -56,11 +60,7 @@ object Attachments {
         return when {
             mime.startsWith("image/") || e in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif") ->
                 image(c, uri, name)?.let { AttachResult(listOf(it), emptyList()) } ?: AttachResult(emptyList(), listOf(name))
-            mime == "application/pdf" || e == "pdf" -> {
-                val f = newFile(".pdf")
-                c.contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
-                AttachResult(listOf(Attachment(name, "pdf", f.path, "application/pdf", f.length())), emptyList())
-            }
+            mime == "application/pdf" || e == "pdf" -> pdf(c, uri, name)
             e in officeExt -> c.contentResolver.openInputStream(uri)?.use { office(it, name) }
                 ?: AttachResult(emptyList(), listOf(name))
             mime == "application/zip" || mime == "application/x-zip-compressed" || e == "zip" ->
@@ -72,6 +72,32 @@ object Attachments {
                 } else AttachResult(emptyList(), listOf(name))
             }
         }
+    }
+
+    private fun pdf(c: Context, uri: Uri, name: String): AttachResult {
+        val f = newFile(".pdf")
+        var ok = false
+        try {
+            c.contentResolver.openInputStream(uri)?.use { i ->
+                f.outputStream().use { o ->
+                    val buf = ByteArray(65536)
+                    var total = 0L
+                    var tooBig = false
+                    while (true) {
+                        val n = i.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > MAX_PDF) { tooBig = true; break }
+                        o.write(buf, 0, n)
+                    }
+                    ok = !tooBig
+                }
+            }
+        } finally {
+            if (!ok) f.delete()
+        }
+        return if (ok) AttachResult(listOf(Attachment(name, "pdf", f.path, "application/pdf", f.length())), emptyList())
+        else AttachResult(emptyList(), listOf("$name (32 MB'den büyük)"))
     }
 
     private fun readLimited(i: InputStream, max: Long): ByteArray? {
@@ -142,7 +168,7 @@ object Attachments {
                 val n = entry.name
                 entries++
                 if (entries > MAX_ENTRIES || total > MAX_TOTAL || n.contains("../")) {
-                    skipped.add(Strings.get(R.string.zip_stopped))
+                    skipped.add("zip dosyasının geri kalanı (çok fazla ya da çok büyük dosya)")
                     break
                 }
                 val dirs = n.split('/').dropLast(1)
@@ -202,10 +228,35 @@ object Attachments {
         val bmp = c.contentResolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return null
-        val scaled = scale(bmp, MAX_IMAGE_SIDE)
+        val turned = rotate(bmp, orientation(c, uri))
+        val scaled = scale(turned, MAX_IMAGE_SIDE)
         val f = newFile(".jpg")
         f.outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it) }
         return Attachment(name, "image", f.path, "image/jpeg", f.length())
+    }
+
+    /** Phones often save photos sideways and note the right way up separately; that note is read here. */
+    private fun orientation(c: Context, uri: Uri): Int = try {
+        c.contentResolver.openInputStream(uri)?.use {
+            ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } ?: ExifInterface.ORIENTATION_NORMAL
+    } catch (e: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+
+    private fun rotate(b: Bitmap, o: Int): Bitmap {
+        val m = Matrix()
+        when (o) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.postRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.postRotate(270f); m.postScale(-1f, 1f) }
+            else -> return b
+        }
+        return try { Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true) } catch (e: Throwable) { b }
     }
 
     private fun scale(b: Bitmap, max: Int): Bitmap {
@@ -217,7 +268,7 @@ object Attachments {
 
     fun base64(a: Attachment): String = Base64.encodeToString(a.file().readBytes(), Base64.NO_WRAP)
 
-    fun text(a: Attachment): String = try { a.file().readText() } catch (e: Exception) { "" }
+    fun text(a: Attachment): String? = try { a.file().readText() } catch (e: Exception) { null }
 
     /** For services that do not read PDF files, pages are sent as pictures. */
     fun pdfPages(a: Attachment, maxPages: Int = 20): List<Img> {
@@ -227,7 +278,7 @@ object Attachments {
                 PdfRenderer(pfd).use { r ->
                     for (i in 0 until minOf(r.pageCount, maxPages)) {
                         r.openPage(i).use { page ->
-                            val w = 1400
+                            val w = 1200
                             val h = (w.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
                             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                             bmp.eraseColor(Color.WHITE)
@@ -243,8 +294,4 @@ object Attachments {
         } catch (e: Exception) { }
         return out
     }
-
-    fun pdfPageCount(a: Attachment): Int = try {
-        ParcelFileDescriptor.open(a.file(), ParcelFileDescriptor.MODE_READ_ONLY).use { PdfRenderer(it).use { r -> r.pageCount } }
-    } catch (e: Exception) { 0 }
 }

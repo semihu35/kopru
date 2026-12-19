@@ -16,8 +16,9 @@ android {
         applicationId 'com.semihuzunoglu.kopru'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '2.0'
+        resourceConfigurations += ['tr']
     }
 
     signingConfigs {
@@ -33,7 +34,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
         }
     }
@@ -54,7 +57,7 @@ android {
     }
     packaging {
         resources {
-            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES']
+            excludes += ['META-INF/*.kotlin_module', 'META-INF/DEPENDENCIES', 'kotlin/**', 'DebugProbesKt.bin']
         }
     }
 }
@@ -64,8 +67,5 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.7.0'
     implementation 'androidx.recyclerview:recyclerview:1.3.2'
     implementation 'androidx.drawerlayout:drawerlayout:1.2.0'
-    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.6.2'
-    implementation 'com.google.android.material:material:1.12.0'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }

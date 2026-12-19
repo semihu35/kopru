@@ -26,20 +26,19 @@ class ReplyService : Service() {
         private const val CHANNEL_WORK = "writing"
         private const val CHANNEL_DONE = "done"
         private const val ID_WORK = 1
-        private const val ID_DONE = 2
         @Volatile private var instance: ReplyService? = null
 
         fun channels(c: Context) {
             if (Build.VERSION.SDK_INT < 26) return
             val nm = c.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_WORK, Strings.get(R.string.channel_writing), NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(CHANNEL_WORK, "Yazılan yanıtlar", NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null)
                     enableVibration(false)
                 }
             )
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_DONE, Strings.get(R.string.channel_done), NotificationManager.IMPORTANCE_DEFAULT)
+                NotificationChannel(CHANNEL_DONE, "Biten yanıtlar", NotificationManager.IMPORTANCE_DEFAULT)
             )
         }
 
@@ -59,23 +58,35 @@ class ReplyService : Service() {
                 ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) return
             channels(c)
-            val open = Intent(c, ChatActivity::class.java).putExtra(ChatActivity.EXTRA_ID, chat.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            val pi = PendingIntent.getActivity(c, chat.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // Opening goes through the splash screen, like every other way into the app.
+            val open = SplashActivity.intent(c, chat.id)
+            val id = doneId(chat.id)
+            val pi = PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val title = when (reply.state) {
-                "error" -> Strings.get(R.string.notify_failed)
-                "stopped" -> Strings.get(R.string.reply_stopped)
-                else -> Strings.get(R.string.notify_done)
+                "error" -> "Yanıt alınamadı"
+                "stopped" -> "Yanıt durduruldu"
+                else -> "Yanıt tamamlandı"
             }
-            val body = chat.title.ifBlank { Strings.get(R.string.untitled_chat) }
+            val body = chat.title.ifBlank { "Adsız sohbet" }
             val n = NotificationCompat.Builder(c, CHANNEL_DONE)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(Text.span(title))
-                .setContentText(Text.span(body))
+                .setContentTitle(title)
+                .setContentText(body)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .build()
-            try { NotificationManagerCompat.from(c).notify(ID_DONE, n) } catch (e: SecurityException) { }
+            try { NotificationManagerCompat.from(c).notify(id, n) } catch (e: SecurityException) { }
+        }
+
+        /** One notification per chat, so two finished chats never overwrite each other. */
+        private fun doneId(chatId: String): Int {
+            val h = chatId.hashCode() and 0x7fffffff
+            return if (h == ID_WORK) 2 else h
+        }
+
+        /** Removes the chat's notification once the chat is on screen. */
+        fun clearDone(c: Context, chatId: String) {
+            try { NotificationManagerCompat.from(c).cancel(doneId(chatId)) } catch (e: Exception) { }
         }
     }
 
@@ -93,13 +104,11 @@ class ReplyService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channels(this)
-        val open = Intent(this, ChatActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        Generator.runningChat?.let { open.putExtra(ChatActivity.EXTRA_ID, it) }
-        val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = SplashActivity.intent(this, Generator.runningChat)
+        val pi = PendingIntent.getActivity(this, ID_WORK, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, CHANNEL_WORK)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(Text.span(Strings.get(R.string.notify_writing)))
+            .setContentTitle("Yanıt yazılıyor")
             .setOngoing(true)
             .setSilent(true)
             .setContentIntent(pi)

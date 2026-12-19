@@ -1,100 +1,73 @@
 package com.semihuzunoglu.kopru
 
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableStringBuilder
-import android.text.Spanned
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.accessibility.AccessibilityNodeInfo
+import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.content.ContextCompat
-import androidx.core.os.LocaleListCompat
 
 /**
- * Shown on every launch for a few seconds. One plain line of text in the middle,
- * an empty window title so screen readers do not read a window name, and focus
- * placed straight on the text.
+ * Shown every time the app is opened, also from a notification or from sharing. One plain text
+ * in the middle and an empty window title, so screen readers read only that text, once.
  */
-class SplashActivity : AppCompatActivity() {
-    private val handler = Handler(Looper.getMainLooper())
+class SplashActivity : BaseActivity() {
+    companion object {
+        private const val EXTRA_CHAT = "chat"
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        syncLanguage()
-        title = ""
-        window.setTitle("")
-
-        val line1 = str(R.string.splash_line1)
-        val line2 = str(R.string.splash_line2)
-        val sb = SpannableStringBuilder(line1).append("\n\n")
-        val start = sb.length
-        sb.append(line2)
-        sb.setSpan(RelativeSizeSpan(0.72f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-
-        val tv = TextView(this).apply {
-            text = Text.span(sb, c = this@SplashActivity)
-            gravity = Gravity.CENTER
-            setTextColor(ContextCompat.getColor(this@SplashActivity, R.color.splash_text))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            setPadding(dp(28), dp(28), dp(28), dp(28))
-            isFocusable = true
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        }
-        val root = FrameLayout(this).apply {
-            setBackgroundColor(ContextCompat.getColor(this@SplashActivity, R.color.splash_bg))
-            addView(tv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        }
-        window.statusBarColor = Color.TRANSPARENT
-        setContentView(root)
-
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() = finishAffinity()
-        })
-
-        val focus = Runnable {
-            tv.requestFocus()
-            tv.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-        }
-        handler.postDelayed(focus, 250)
-        handler.postDelayed(focus, 700)
-        handler.postDelayed({ next() }, 5000)
-    }
-
-    /** Keeps our saved choice and Android's per-app language setting the same. */
-    private fun syncLanguage() {
-        val sys = AppCompatDelegate.getApplicationLocales()
-        val sysLang = if (sys.isEmpty) "" else (sys[0]?.language ?: "")
-        val chosen = Prefs.language
-        if (sysLang == "tr" || sysLang == "en") {
-            if (chosen != sysLang && chosen.isNotEmpty()) Prefs.language = sysLang
-        } else if (chosen.isNotEmpty()) {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(chosen))
+        /** The way into the app from outside: a notification or something shared. */
+        fun intent(c: Context, chatId: String?, shared: Boolean = false): Intent {
+            val i = Intent(c, SplashActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (chatId != null) i.putExtra(EXTRA_CHAT, chatId)
+            if (shared) i.putExtra(ChatActivity.EXTRA_SHARED, true)
+            return i
         }
     }
 
-    private fun next() {
-        if (isFinishing) return
-        val target = if (Prefs.language.isEmpty()) LanguageActivity::class.java else ChatActivity::class.java
-        val i = Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (intent.getBooleanExtra(ShareActivity.EXTRA_SHARED, false)) i.putExtra(ShareActivity.EXTRA_SHARED, true)
+    private val h = Handler(Looper.getMainLooper())
+
+    private val goOn = Runnable {
+        val i = Intent(this, ChatActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        intent.getStringExtra(EXTRA_CHAT)?.let { i.putExtra(ChatActivity.EXTRA_ID, it) }
+        if (intent.getBooleanExtra(ChatActivity.EXTRA_SHARED, false)) i.putExtra(ChatActivity.EXTRA_SHARED, true)
         startActivity(i)
         finish()
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // An empty window title: the screen reader does not read a window name first.
+        title = ""
+        val msg = "Semih Uzunoğlu tarafından kodlanmış ve geliştirilmiştir."
+        val more = "Ayrıntılı bilgi için Yardım bölümüne bakabilirsiniz."
+        val sp = SpannableString(msg + "\n\n" + more)
+        sp.setSpan(RelativeSizeSpan(0.65f), msg.length, sp.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        sp.setSpan(ForegroundColorSpan(clr(R.color.text2)), msg.length, sp.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val root = FrameLayout(this)
+        root.setBackgroundColor(clr(R.color.bg))
+        val label = makeText("", 24f)
+        label.text = sp
+        label.gravity = Gravity.CENTER
+        label.setPadding(dp(32), dp(32), dp(32), dp(32))
+        label.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        root.addView(label, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+        fit(root)
+        h.postDelayed(goOn, 5000)
+    }
+
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        h.removeCallbacks(goOn)
         super.onDestroy()
     }
 }

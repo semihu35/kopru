@@ -1,124 +1,98 @@
 # Köprü
 
-[Türkçe](README.tr.md)
+Köprü, kendi API anahtarlarınızla çalışan bir Android yapay zekâ sohbet uygulamasıdır. Baştan ekran okuyucu kullananlar düşünülerek tasarlandı. Arayüzün tamamı Türkçedir.
 
-Köprü is an Android chat app for AI models that works with your own API keys. It was designed from the ground up for people who use a screen reader, and its interface is fully available in Turkish and English.
+Geliştiren: Semih Uzunoğlu.
 
-Developed by Semih Uzunoğlu.
+## İndirme
 
-## Download
+Her derleme bu deponun Sürümler (Releases) sayfasında APK dosyası olarak yayımlanır. En yeni `Kopru-<sürüm>.apk` dosyasını indirip kurun. Android, ilk seferde tarayıcınızın ya da dosya yöneticinizin uygulama yüklemesine izin vermenizi isteyebilir.
 
-Every build is published on the Releases page of this repository as an APK file. Download the newest `Kopru-<version>.apk` and install it. Android may ask you to allow installing apps from your browser or file manager the first time.
+Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 
-Requirements: Android 8.0 (API 26) or newer.
+## Özellikler
 
-## Features
+### Sağlayıcılar
 
-### Providers
+- Hazır gelenler: EVREN (adresi hazır gelir; kullanım şartları onaylanmamışsa bunu açıkça söyler), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) ve Cerebras.
+- Özel sağlayıcılar: OpenAI sohbet API'si biçiminde çalışan istediğiniz kadar servis.
+- Ollama ya da LM Studio gibi ev ağınızdaki sunuculara şifresiz http ile bağlanma. İnternetteki adreslere şifresiz bağlanılmaz.
+- Her sağlayıcının kendi adresi ve anahtarı vardır. Anahtarlar, Android Keystore'da tutulan bir anahtarla şifrelenir.
+- Servislerden alınan, içinde arama yapılabilen model listeleri. Model adı elle de yazılabilir.
+- Yedek model sırası: model yoğunsa, bakiyesi bittiyse ya da sınıra takıldıysa sıradaki model devreye girer ve geçiş söylenir. Ücretsiz olduğu bilinen bir modelden ücretli olabilecek bir modele geçmeden önce sorulur.
+- Destekleyen servislerde (Gemini, OpenRouter, Claude) sohbet başına açılıp kapanan web araması.
 
-- Built in: EVREN (its address comes filled in; it says clearly when the terms of use are not accepted), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) and Cerebras.
-- Custom providers: any number of services that speak the OpenAI chat completions API, including servers on your own network.
-- Each provider has its own address and key. Keys are encrypted with a key kept in Android Keystore.
-- Model lists are fetched from each service and can be searched. Models can also be typed by name.
-- Test the connection button for every provider.
-- Fallback order: when a model is busy, out of quota, rate limited or gone, the next model in your list takes over and the switch is announced. Switching from a free model to a paid one asks first.
-- Local servers such as Ollama or LM Studio over plain http, allowed only for private network addresses.
-- Web search where the service supports it (Gemini, OpenRouter, Claude), switched per chat.
+### Sohbet
 
-### Chat
+- Sade ana ekran: üstte Menü düğmesi ve sohbetin adı, ortada mesajlar, altta model düğmesi, mesaj kutusu, Ekle, Dikte ve Gönder.
+- Sağdan açılan menü: yeni sohbet, sohbet seçenekleri, sohbetlerde arama, ayarlar, yardım, hakkında, gizlilik ve sohbet geçmişi. Menü açıkken arkadaki ekran ekran okuyucudan gizlenir; geri hareketi menüyü kapatır ve odak Menü düğmesine döner.
+- Yanıtlar Markdown'dan Android'in kendi öğelerine çevrilir: gerçek başlıklar, listeler, alıntılar, işaretleri okunmayan kalın ve eğik yazı, kendi kutusunda duran ve kopyalama ile doğru uzantıyla kaydetme düğmeleri olan kod parçaları, sütun adlarıyla satır satır okunan tablolar.
+- Yanıtlar hiçbir zaman kendiliğinden okunmaz. Yazılırken yalnızca hafif bir ses ya da titreşim olur; bitince odak oynamadan "Yanıt tamamlandı" denir.
+- Her mesajda tek bir seçenekler düğmesi. Aynı işlemler mesajın her parçasında ekran okuyucunun eylemler menüsünde de bulunur.
+- Yanıtı durdurma, yeniden üretme, düzenleyip yeniden gönderme, tek mesajı silme ve herhangi bir mesajdan yeni sohbet açma.
+- Sohbet başına model, talimat profili ve web araması. Başta hiç talimat profili yoktur; siz eklemedikçe modele talimat gönderilmez.
+- Gelişmiş ayarlar: sıcaklık, en fazla yanıt uzunluğu ve düşünme seviyesi. Bir model bu ayarlardan birini kabul etmezse yanıt ayarsız olarak yeniden istenir.
+- Ekran kilitlendiğinde yanıt ön plan hizmetiyle sürer; bitince her sohbet için ayrı bildirim gelir.
+- Token sayısı ve servis fiyat yayımlıyorsa yaklaşık ücret.
+- Uzun sohbeti özetleyip yeni sohbette sürdürme; sohbetin tamamını Markdown ya da düz metin olarak kaydetme ve paylaşma.
 
-- Replies are rendered from Markdown into native views: real headings, lists, quotes, bold and italic without the marks, code blocks in their own boxes with Copy and Save as a file (with the right file extension), and tables read row by row with column names.
-- Replies are never read out on their own. While a reply streams, only a soft sound or vibration plays; when it is finished you hear "Response complete" without any focus change. You move through the reply yourself or press Read last reply.
-- One Options button per message. The same actions (copy, share, read aloud, save, regenerate, edit and resend, delete, start a new chat from this message) are also exposed as accessibility actions on every part of the message.
-- Read last reply and Stop on the chat screen. Long replies are read in parts within one announcement so they are never cut off.
-- Token count for every reply and for the whole chat, with the estimated cost when the service publishes prices; a warning for very large requests.
-- Instruction profiles (for example Coding or Short answers) chosen per chat. None exist at first, so no instructions are sent unless you add one.
-- Advanced settings: temperature, maximum reply length and thinking level.
-- Replies continue in a foreground service when the screen locks; a notification says when they are finished.
-- Export or share a whole chat as Markdown or plain text.
-- Thinking output from reasoning models is shown in a collapsed section.
-- A navigation menu that opens from the left, as in the well-known AI chat apps: new chat, accent-insensitive search, chat history with pinned chats first, pin, rename and delete through screen reader actions or a long press, and Settings, Instruction profiles, Back up and restore, Help, About and Privacy at the bottom. While the menu is open the screen behind it is hidden from screen readers; when it closes, focus returns to the menu button. Each chat keeps its own model and its unsent draft.
-- Context awareness: a notice appears when a chat nears the model's limit, and a long chat can be summarized into a new one.
+### Dosyalar
 
-### Files
+- Metin ve kod dosyaları, zip arşivleri (içindeki metin dosyaları tek tek gönderilir; derleme, bağımlılık ve sürüm denetim klasörleri atlanır; aşırı büyük arşivlere karşı sınır vardır), Word, Excel, PowerPoint ve OpenDocument belgeleri, resimler (yönü düzeltilir, küçültülür) ve PDF dosyaları.
+- Dosyalar seçili modele sığdıkça eklenir; sığmayanlar seçilip ayrı mesajla gönderilebilir.
+- Resim ya da PDF için ayrı bir görsel ve belge modeli seçilebilir. Resimler her mesajda yeniden gönderilmez; resim okuyamayan modellere resim gitmez.
+- Paylaşım hedefi: herhangi bir uygulamadan Köprü'ye yazı ve dosya gönderilebilir.
 
-- Text and code files, zip archives (opened on the phone, text files sent one by one; build, dependency and version control folders and binary files are skipped; limits against oversized archives), Word, Excel, PowerPoint and OpenDocument files (text extracted), images and PDF files.
-- No fixed size limit: files are added while they fit the selected model; files that do not fit are listed and can be picked and sent in another message.
-- A separate image and document model can be chosen for messages with images or PDF files.
-- Share target: send text and files to Köprü from any app.
+### Sesle yazma
 
-### Voice input
+- Mesaj kutusu sıradan, çok satırlı bir yazı alanıdır ve yeniden kurulmaz. Klavyenin sesle yazma özelliği kesilmeden çalışır.
+- Dikte düğmesi telefonun ses tanıma hizmetini Türkçe olarak açar ve yazıyı göndermeden kutuya koyar.
 
-- The message box is a plain multi-line text field that is never rebuilt, disabled or given a different input type while you type or while a reply streams, so the keyboard's voice typing (for example Gboard's microphone) keeps working.
-- A Dictate button uses the phone's speech recognition and puts the text into the box without sending it.
-- There is no voice conversation mode by design.
+### Erişilebilirlik
 
-### Accessibility
+- Yalnızca Android'in kendi düz düğmeleri, yazıları ve anahtarları kullanılır. Özel çizilmiş kontrol ya da web görünümü yoktur.
+- Her düğmenin Türkçe bir adı vardır. Her ekran açıldığında adını söyler.
+- Yardım, Hakkında ve Gizlilik politikası başlık, paragraf ve madde olarak ayrı ayrı okunur. Yardım konuları kendi sayfalarında açılır.
+- TalkBack, Jieshuo ve Prudence gibi Android'in standart erişilebilirlik altyapısını kullanan ekran okuyucularla çalışacak biçimde hazırlandı.
 
-- Every control has a label in the selected language. There are no unlabeled buttons and no custom-drawn controls or web views.
-- Every screen announces its title. Long pages (Help, About, Privacy policy) are split into headings, paragraphs and list items instead of one block of text.
-- Help is organized in sections that expand and collapse; screen readers hear the expanded or collapsed state.
-- Text whose language differs from the phone's language carries a locale span, so text-to-speech engines pick the right voice for Turkish or English. Text in the phone's own language is left unmarked, so the voice is not switched needlessly on every item. Replies are checked for their language the same way.
-- Only standard Android accessibility APIs are used, so the app works with TalkBack and other screen readers built on the same framework.
-- Speed: storage, encryption, file and Markdown work runs in the background, and lists redraw only the rows that changed.
+### Gizlilik
 
-### Language
+- Sunucu, reklam, kullanım istatistiği ve takip yok.
+- Sohbetler telefonda kalır. Android'in Google yedeğine ve telefondan telefona aktarıma veri verilmez. İstekler telefondan doğrudan seçtiğiniz servise gider.
+- Tek dosyalık yedekleme ve geri yükleme. Parola belirlerseniz dosyanın tamamı şifrelenir (PBKDF2 ve AES-256-GCM, uygulamada sabit anahtar yok) ve API anahtarlarını da içerir; parolasız yedekte anahtar yoktur. Geri yüklerken birleştirme ya da değiştirme seçilebilir.
+- Yalnızca düğmeye basınca yapılan, bu deponun sürümlerine bakan güncelleme denetimi.
 
-- Turkish and English, asked on first launch and changeable in Settings. The change applies immediately to every screen, message, error and help text.
-- Per-app language is also supported from Android's own settings on Android 13 and newer.
-- No hidden instructions are sent to models. There are no instruction profiles at first.
+## Derleme
 
-### Privacy
+Proje Kotlin, AndroidX AppCompat ve Android'in klasik görünümleriyle yazıldı. Bağımlılıklar: AndroidX Core, AppCompat, RecyclerView, DrawerLayout ve OkHttp.
 
-- No server, no ads, no analytics, no tracking.
-- Chats stay on the phone. Requests go directly from the phone to the provider you chose.
-- Backup and restore in a single file. With a password, the whole file is encrypted (PBKDF2 and AES-256-GCM, no fixed key in the app) and includes the API keys; without one, no keys are included. Restore can merge or replace.
-- Update check against this repository's releases, only when you press the button.
-
-## Building
-
-The project uses Kotlin, AndroidX and classic Android views.
-
-- Android Gradle Plugin 8.7, Gradle 8.9 (wrapper included), Kotlin 1.9
-- compileSdk and targetSdk 35, minSdk 26
+- Android Gradle Plugin 8.7, Gradle 8.9 (wrapper dahil), Kotlin 1.9
+- compileSdk ve targetSdk 35, minSdk 26
 - Java 17
 
-Build a release APK:
+Yayın APK'sı için:
 
 ```
 ./gradlew assembleRelease
 ```
 
-The GitHub Actions workflow in `.github/workflows/build.yml` builds the APK on every push to `main` and publishes it on the Releases page.
+`.github/workflows/build.yml` içindeki GitHub Actions iş akışı, `main` dalına yapılan her gönderimde APK'yı derler ve Sürümler sayfasında yayımlar.
 
-### Signing
+### İmza
 
-Release builds are signed with a fixed key so updates install over older versions. The key is never stored in the repository. The workflow reads it from these repository secrets:
+Yayın derlemeleri sabit bir anahtarla imzalanır, böylece güncellemeler eski sürümün üstüne kurulur. Anahtar depoda tutulmaz. İş akışı onu şu depo sırlarından okur:
 
-| Secret | Content |
-| --- | --- |
-| `KOPRU_KEYSTORE_BASE64` | The keystore file, base64 encoded |
-| `KOPRU_STORE_PASSWORD` | Keystore password |
-| `KOPRU_KEY_ALIAS` | Key alias |
-| `KOPRU_KEY_PASSWORD` | Key password |
+- `KOPRU_KEYSTORE_BASE64`: base64 ile kodlanmış anahtar deposu dosyası
+- `KOPRU_STORE_PASSWORD`: anahtar deposunun parolası
+- `KOPRU_KEY_ALIAS`: anahtarın adı
+- `KOPRU_KEY_PASSWORD`: anahtarın parolası
 
-Without these secrets the build still succeeds, but the APK is signed with a temporary key and its name ends with `-test`.
+Bu sırlar yoksa derleme yine başarılı olur ama APK geçici bir anahtarla imzalanır ve adının sonuna `-test` eklenir.
 
-### Version
+### Sürüm
 
-The version is set only in `app/build.gradle` (`versionName` and `versionCode`). The app reads it at runtime for Settings and About.
+Sürüm yalnızca `app/build.gradle` içinde (`versionName` ve `versionCode`) değiştirilir. Uygulama Ayarlar, Hakkında, Yardım ve Gizlilik politikası için bunu çalışırken okur.
 
-## Project layout
+## Lisans
 
-- `App.kt`, `Prefs.kt`: application start and settings
-- `Providers.kt`, `Api.kt`, `Crypto.kt`: providers, network calls and key encryption
-- `Generator.kt`: sending messages, streaming, fallback and summaries
-- `ChatStore.kt`, `Attachments.kt`, `Backup.kt`: chats, files and backups
-- `Markdown.kt`: turns replies into separate readable blocks
-- `Text.kt`, `Strings.kt`, `Ui.kt`: language marking, strings and accessible view helpers
-- Activities: splash, language, chat list, chat, settings, providers, model picker, fallback order, help and text pages
-- `assets/`: Help, About and Privacy policy texts in Turkish and English
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT. Ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.

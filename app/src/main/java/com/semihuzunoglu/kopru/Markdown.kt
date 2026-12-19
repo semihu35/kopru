@@ -19,7 +19,8 @@ sealed class Block {
 
 /** A small Markdown reader. Turns a reply into separate blocks so each can be read on its own. */
 object Markdown {
-    private val heading = Regex("^(#{1,6})\\s+(.*?)\\s*#*\\s*$")
+    // A closing run of # only counts after a space, so "C#" keeps its sign.
+    private val heading = Regex("^(#{1,6})\\s+(.*?)(?:\\s+#+)?\\s*$")
     private val rule = Regex("^\\s*([*\\-_])(\\s*\\1){2,}\\s*$")
     private val item = Regex("^(\\s*)([-*+•]|\\d{1,3}[.)])\\s+(.*)$")
     private val fence = Regex("^\\s*(```+|~~~+)\\s*([^`\\s]*).*$")
@@ -74,7 +75,13 @@ object Markdown {
                 out.add(Block.Table(header, rows))
                 continue
             }
-            val it = item.find(line)
+            val it = item.find(line)?.takeIf { m ->
+                // "100. yıl" or "2023. yılda" at the start of a sentence is not a numbered list.
+                // A number starts a list only inside a list, as 1, or as a small number after a blank line.
+                val mk = m.groupValues[2]
+                val n = mk.trimEnd(')', '.').toIntOrNull()
+                n == null || out.lastOrNull() is Block.Item && para.isEmpty() || n == 1 || (n <= 9 && para.isEmpty())
+            }
             if (it != null) {
                 flush()
                 val depth = it.groupValues[1].replace("\t", "    ").length / 2

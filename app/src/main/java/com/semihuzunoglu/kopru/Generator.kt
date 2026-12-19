@@ -1,29 +1,23 @@
 package com.semihuzunoglu.kopru
 
-import android.os.Handler
-import android.os.Looper
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-/** Runs requests outside of any screen, so a reply keeps coming when the screen is rotated or left. */
+/** Runs requests outside of any screen, so a reply keeps coming when the screen is left. */
 object Generator {
     interface Listener {
         /** New text arrived for the running reply. */
         fun onProgress(chatId: String) {}
-        /** The reply finished, stopped or failed. */
+        /** The reply finished, stopped or failed; null when nothing was kept. */
         fun onFinished(chatId: String, reply: Message?) {}
-        /** Another model takes over; [text] is ready to be spoken. */
-        fun onSwitch(chatId: String, text: String) {}
+        /** A short notice to be spoken, e.g. another model takes over. */
+        fun onNotice(chatId: String, text: String) {}
         /** Some attached files did not fit and were not sent. */
         fun onNotSent(chatId: String, names: List<String>) {}
         /** The chat is close to the model's limit. */
         fun onContextNearlyFull(chatId: String) {}
-        /** A short notice to be spoken, e.g. about high usage. */
-        fun onNotice(chatId: String, text: String) {}
         /**
-         * The next model costs money while the current one is free. Return true when a question
+         * The next model may cost money while the current one is free. Return true when a question
          * was shown; [answer] must then be called exactly once.
          */
         fun onConfirmPaid(chatId: String, from: ModelRef, to: ModelRef, answer: (Boolean) -> Unit): Boolean = false
@@ -32,23 +26,22 @@ object Generator {
     /** The chat that is on screen right now, so no notification is shown for it. */
     @Volatile var visibleChat: String? = null
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val main = Handler(Looper.getMainLooper())
     private val listeners = mutableSetOf<Listener>()
 
     @Volatile var runningChat: String? = null
         private set
-    @Volatile private var holder: CallHolder? = null
     @Volatile var runningReply: Message? = null
         private set
+    @Volatile private var holder: CallHolder? = null
 
     const val DEFAULT_CONTEXT = 64000
     private const val OUTPUT_RESERVE = 8192
+    private const val IMAGE_TOKENS = 1500
 
     fun addListener(l: Listener) { listeners.add(l) }
     fun removeListener(l: Listener) { listeners.remove(l) }
 
-    private fun ui(block: (Listener) -> Unit) = main.post { listeners.toList().forEach(block) }
+    private fun ui(block: (Listener) -> Unit) = Bg.ui { listeners.toList().forEach(block) }
 
     fun isRunning(chatId: String) = runningChat == chatId
 
@@ -56,7 +49,9 @@ object Generator {
         holder?.cancel()
     }
 
-    /** Models to try, in order: the chat's own model, then the fallback list. */
+    private fun binary(a: Attachment) = a.kind == "image" || a.kind == "pdf"
+
+    /** Models to try, in order: the vision model when the new message has pictures, the chat's model, then the fallback list. */
     fun candidates(chat: Chat, needsVision: Boolean): List<ModelRef> {
         val list = mutableListOf<ModelRef>()
         if (needsVision) Prefs.visionModel?.let { list.add(it) }
@@ -65,13 +60,15 @@ object Generator {
         return list.distinct().filter { r -> Providers.get(r.provider)?.let { Providers.ready(it) } == true }
     }
 
+    fun newestNeedsVision(chat: Chat): Boolean =
+        chat.messages.lastOrNull { it.isUser }?.files?.any { binary(it) && it.exists() } == true
+
     fun contextOf(ref: ModelRef): Int = Providers.modelInfo(ref)?.context?.takeIf { it > 0 } ?: DEFAULT_CONTEXT
 
+    /** Starts a reply to the chat's last message. Call on the main thread. */
     fun start(chat: Chat) {
         if (runningChat != null) return
-        val last = chat.messages.lastOrNull { it.isUser }
-        val needsVision = last?.files?.any { it.kind == "image" || it.kind == "pdf" } == true
-        val models = candidates(chat, needsVision)
+        val models = candidates(chat, newestNeedsVision(chat))
         val reply = Message(role = "assistant", text = "")
         chat.messages.add(reply)
         val h = CallHolder()
@@ -81,7 +78,12 @@ object Generator {
         chat.updated = System.currentTimeMillis()
         Feedback.startWriting()
         ReplyService.begin(App.instance)
-        scope.launch {
+        // The messages are copied here, on the main thread, where they change; the request is built from the copy.
+        val history = chat.messages.filter { it !== reply }
+        Bg.run {
+            var state = "ok"
+            var text: String? = null
+            var detail = ""
             try {
                 if (models.isEmpty()) throw ApiException(ErrKind.NO_ADDRESS, -1, "no model")
                 var index = 0
@@ -89,127 +91,133 @@ object Generator {
                     val ref = models[index]
                     reply.model = ref
                     try {
-                        run(chat, ref, reply, h)
+                        run(chat, history, ref, reply, h)
                         break
                     } catch (e: ApiException) {
                         val next = models.getOrNull(index + 1)
                         if (e.kind == ErrKind.CANCELED || !e.canFallback || next == null || reply.text.isNotEmpty()) throw e
-                        if (Prefs.askBeforePaid && Providers.isFree(ref) && Providers.isPaid(next) && !confirmPaid(chat.id, ref, next)) throw e
+                        if (Prefs.askBeforePaid && Providers.isFree(ref) && !Providers.isFree(next) && !confirmPaid(chat.id, ref, next)) throw e
                         reply.thinking = ""
-                        val msg = Strings.get(R.string.switching_model, Errors.short(e.kind), Providers.label(next))
-                        ui { it.onSwitch(chat.id, msg) }
+                        val msg = Errors.short(e.kind) + ". " + Providers.label(next) + " modeline geçiliyor."
+                        ui { it.onNotice(chat.id, msg) }
                         index++
                     }
                 }
-                reply.state = "ok"
             } catch (e: ApiException) {
-                if (e.kind == ErrKind.CANCELED) {
-                    reply.state = "stopped"
-                } else if (reply.text.isNotEmpty()) {
-                    reply.state = "stopped"
-                    reply.errorDetail = Errors.describe(e)
-                } else {
-                    reply.state = "error"
-                    reply.errorDetail = Errors.describe(e)
-                    reply.text = Errors.message(e, models.isEmpty())
+                detail = if (e.kind == ErrKind.CANCELED) "" else Errors.describe(e)
+                if (e.kind == ErrKind.CANCELED || reply.text.isNotEmpty()) state = "stopped"
+                else {
+                    state = "error"
+                    text = Errors.message(e, models.isEmpty())
                 }
             } catch (e: Exception) {
+                detail = e.toString()
                 if (reply.text.isEmpty()) {
-                    reply.state = "error"
-                    reply.text = Strings.get(R.string.err_unknown)
-                } else reply.state = "stopped"
-                reply.errorDetail = e.toString()
+                    state = "error"
+                    text = "Beklenmedik bir hata oluştu. Yeniden deneyin."
+                } else state = "stopped"
             }
-            finish(chat, reply)
+            Bg.ui { finish(chat, reply, state, text, detail) }
         }
     }
 
     /** Waits for the user's answer; no answer within two minutes counts as no. */
     private fun confirmPaid(chatId: String, from: ModelRef, to: ModelRef): Boolean {
-        val latch = java.util.concurrent.CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        val shown = CountDownLatch(1)
         var result = false
         var asked = false
-        val ready = java.util.concurrent.CountDownLatch(1)
-        main.post {
+        Bg.ui {
             for (l in listeners.toList()) {
-                if (l.onConfirmPaid(chatId, from, to) { ok -> result = ok; latch.countDown() }) { asked = true; break }
+                if (l.onConfirmPaid(chatId, from, to) { ok -> result = ok; answered.countDown() }) { asked = true; break }
             }
-            ready.countDown()
+            shown.countDown()
         }
-        ready.await()
+        shown.await()
         if (!asked) return false
-        latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
+        answered.await(120, TimeUnit.SECONDS)
         return result
     }
 
-    private fun finish(chat: Chat, reply: Message) {
+    /** Runs on the main thread, where the chat's messages may change. */
+    private fun finish(chat: Chat, reply: Message, state: String, text: String?, detail: String) {
         Feedback.stopWriting()
-        if (reply.state == "stopped" && reply.text.isEmpty() && reply.thinking.isEmpty()) {
-            chat.messages.remove(reply)
-        }
+        reply.state = state
+        reply.errorDetail = detail
+        if (text != null) reply.text = text
+        if (state == "stopped" && reply.text.isEmpty() && reply.thinking.isEmpty()) chat.messages.remove(reply)
         chat.updated = System.currentTimeMillis()
-        ChatStore.save(chat)
         val notSent = chat.messages.lastOrNull { it.isUser }?.files?.filter { !it.sent }?.map { it.name } ?: emptyList()
         var nearlyFull = false
         reply.model?.let { ref ->
-            val used = estimate(chat)
-            if (!chat.contextWarned && used > contextOf(ref) * 0.8) {
+            if (state != "error" && !chat.contextWarned && estimate(chat) > contextOf(ref) * 0.8) {
                 chat.contextWarned = true
-                ChatStore.save(chat)
                 nearlyFull = true
             }
         }
-        val highUsage = reply.inTokens >= 100_000
-        main.post {
-            runningChat = null
-            runningReply = null
-            holder = null
-            ReplyService.end(App.instance, chat, reply)
-            if (highUsage) {
-                val t = Strings.get(R.string.high_usage, reply.inTokens)
-                listeners.toList().forEach { it.onNotice(chat.id, t) }
+        // A chat deleted while its reply was running stays deleted.
+        if (ChatStore.get(chat.id) != null) ChatStore.save(chat)
+        runningChat = null
+        runningReply = null
+        holder = null
+        ReplyService.end(App.instance, chat, reply)
+        val kept = chat.messages.contains(reply)
+        listeners.toList().forEach {
+            if (reply.inTokens >= 100_000 && state != "error") {
+                it.onNotice(chat.id, "Bu yanıt için yaklaşık ${reply.inTokens} token gönderildi. Uzun sohbetler ve büyük dosyalar daha çok harcar. Sohbeti özetleyip yeni sohbette devam edebilirsiniz.")
             }
-            val shown = chat.messages.contains(reply)
-            listeners.toList().forEach {
-                it.onFinished(chat.id, if (shown) reply else null)
-                if (notSent.isNotEmpty() && reply.state != "error") it.onNotSent(chat.id, notSent)
-                if (nearlyFull) it.onContextNearlyFull(chat.id)
-            }
+            it.onFinished(chat.id, if (kept) reply else null)
+            if (notSent.isNotEmpty() && state != "error") it.onNotSent(chat.id, notSent)
+            if (nearlyFull) it.onContextNearlyFull(chat.id)
         }
     }
 
     private fun estimate(chat: Chat): Int =
         Text.tokens(chat.instructions() ?: "") + chat.messages.sumOf { m ->
-            Text.tokens(m.text) + m.files.filter { it.kind == "text" && it.sent }.sumOf { (it.size / 3.2).toInt() } +
-                m.files.count { it.kind != "text" } * 1500
+            Text.tokens(m.text) + m.files.filter { it.kind == "text" && it.sent }.sumOf { (it.size / 3.2).toInt() }
         }
 
-    private fun run(chat: Chat, ref: ModelRef, reply: Message, h: CallHolder) {
+    private fun run(chat: Chat, history: List<Message>, ref: ModelRef, reply: Message, h: CallHolder) {
         val p = Providers.get(ref.provider) ?: throw ApiException(ErrKind.NO_ADDRESS)
-        val req = buildRequest(chat, ref, p, reply)
+        var req = buildRequest(chat, history, ref, p)
+        try {
+            stream(p, ref, req, reply, h)
+        } catch (e: ApiException) {
+            // Some models refuse a setting such as temperature or thinking level. Try once more without them.
+            if ((e.kind == ErrKind.PARAM || e.kind == ErrKind.BAD_REQUEST) && req.hasAdvanced && reply.text.isEmpty()) {
+                ui { it.onNotice(chat.id, "Model, gelişmiş ayarlardan birini kabul etmedi. Ayarlar olmadan yeniden deneniyor.") }
+                req = req.withoutAdvanced()
+                stream(p, ref, req, reply, h)
+            } else throw e
+        }
+    }
+
+    private fun stream(p: ProviderDef, ref: ModelRef, req: ChatRequest, reply: Message, h: CallHolder) {
         reply.inTokens = 0
         reply.outTokens = 0
         reply.cost = -1.0
+        reply.thinking = ""
         var reported = false
         var reportedCost: Double? = null
         var lastUi = 0L
+        val chatId = runningChat ?: ""
         Api.stream(p, ref.model, req, object : StreamSink {
             override fun onText(t: String) {
                 reply.text += t
                 Feedback.pulse()
                 val now = System.currentTimeMillis()
-                if (now - lastUi > 350) {
+                if (now - lastUi > 1000) {
                     lastUi = now
-                    ui { it.onProgress(chat.id) }
+                    ui { it.onProgress(chatId) }
                 }
             }
 
             override fun onThinking(t: String) {
                 reply.thinking += t
                 val now = System.currentTimeMillis()
-                if (now - lastUi > 700) {
+                if (now - lastUi > 1000) {
                     lastUi = now
-                    ui { it.onProgress(chat.id) }
+                    ui { it.onProgress(chatId) }
                 }
             }
 
@@ -221,7 +229,7 @@ object Generator {
             }
         }, h)
         if (!reported || reply.inTokens == 0) {
-            reply.inTokens = Text.tokens(req.system ?: "") + req.messages.sumOf { Text.tokens(it.text) + it.images.size * 1500 }
+            reply.inTokens = Text.tokens(req.system ?: "") + req.messages.sumOf { Text.tokens(it.text) + it.images.size * IMAGE_TOKENS }
             reply.estimated = true
         } else reply.estimated = false
         if (reply.outTokens == 0) reply.outTokens = Text.tokens(reply.text) + Text.tokens(reply.thinking)
@@ -229,85 +237,114 @@ object Generator {
         reply.cost = reportedCost ?: if (info != null && info.priceIn >= 0 && info.priceOut >= 0) {
             reply.inTokens * info.priceIn + reply.outTokens * info.priceOut
         } else if (Providers.isFree(ref)) 0.0 else -1.0
-        if (reply.text.isEmpty() && !h.canceled) {
-            throw ApiException(ErrKind.BUSY, 0, "empty reply")
-        }
+        if (reply.text.isEmpty() && !h.canceled) throw ApiException(ErrKind.BUSY, 0, "empty reply")
     }
 
-    /** Builds the request; text files of the newest message are added while they fit. */
-    fun buildRequest(chat: Chat, ref: ModelRef, p: ProviderDef, exclude: Message?): ChatRequest {
-        val history = chat.messages.filter { it !== exclude && it.state != "error" && (it.text.isNotEmpty() || it.files.isNotEmpty()) }
-        val newestUser = history.lastOrNull { it.isUser }
+    /** True when the model is known to read pictures and PDF files. */
+    private fun reads(ref: ModelRef) = ref == Prefs.visionModel || Providers.vision(ref) == true
+
+    /**
+     * Builds the request from [history].
+     *
+     * Pictures and PDF files go with the newest message. Earlier ones are sent again only to a
+     * model that is known to read them, and only from the latest message that had any, so a long
+     * chat does not send the same pictures every time. Otherwise the model gets a short note with
+     * the file's name. Text files of the newest message are added while they fit.
+     */
+    fun buildRequest(chat: Chat, history: List<Message>, ref: ModelRef, p: ProviderDef, mark: Boolean = true): ChatRequest {
+        val msgs0 = history.filter { it.state != "error" && (it.text.isNotEmpty() || it.files.isNotEmpty()) }
+        val newestUser = msgs0.lastOrNull { it.isUser }
+        val userMsgs = msgs0.filter { it.isUser }
+        val lastWithBinary = userMsgs.lastOrNull { u -> u !== newestUser && u.files.any { binary(it) && it.exists() } }
+        val resend = lastWithBinary != null && reads(ref) && userMsgs.takeLast(4).contains(lastWithBinary)
         val budget = (contextOf(ref) * 0.9).toInt() - OUTPUT_RESERVE
         val system = chat.instructions()
         var used = Text.tokens(system ?: "")
-        history.forEach { m ->
+        msgs0.forEach { m ->
             used += Text.tokens(m.text) + 50
-            if (m !== newestUser) used += m.files.filter { it.kind == "text" && it.sent }.sumOf { (it.size / 3.2).toInt() }
-            used += m.files.count { it.kind != "text" } * 1500
+            if (m !== newestUser) used += m.files.filter { it.kind == "text" && it.sent && it.exists() }.sumOf { (it.size / 3.2).toInt() }
+            if (m === newestUser || (resend && m === lastWithBinary)) used += m.files.count { binary(it) } * IMAGE_TOKENS
         }
+        // Which text files of the newest message go along. Only a real reply records this on the files.
+        val fits: MutableSet<Attachment> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
         newestUser?.files?.filter { it.kind == "text" }?.forEach { f ->
             val cost = (f.size / 3.2).toInt() + 30
-            if (used + cost <= budget) {
-                f.sent = true
-                used += cost
-            } else f.sent = false
+            val ok = !f.exists() || used + cost <= budget
+            if (ok) {
+                fits.add(f)
+                if (f.exists()) used += cost
+            }
+            if (mark) f.sent = ok
         }
-        val msgs = mutableListOf<ReqMsg>()
-        history.forEach { m ->
+        fun goes(m: Message, f: Attachment) = if (m === newestUser) f in fits else f.sent
+        val out = mutableListOf<ReqMsg>()
+        msgs0.forEach { m ->
             val role = if (m.isUser) "user" else "assistant"
             val sb = StringBuilder(m.text)
-            m.files.filter { it.kind == "text" && it.sent }.forEach { f ->
-                sb.append("\n\n--- ").append(f.name).append(" ---\n```\n").append(Attachments.text(f)).append("\n```")
-            }
             val images = mutableListOf<Img>()
             val pdfs = mutableListOf<String>()
-            m.files.forEach { f ->
+            val sendBinary = m === newestUser || (resend && m === lastWithBinary)
+            m.files.forEach file@{ f ->
+                if (!f.exists()) {
+                    if (f.kind != "text" || goes(m, f)) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya bu telefonda yok.]")
+                    return@file
+                }
                 when (f.kind) {
-                    "image" -> images.add(Img(f.mime, Attachments.base64(f)))
-                    "pdf" -> if (p.kind == ApiKind.OPENAI) images.addAll(Attachments.pdfPages(f)) else pdfs.add(Attachments.base64(f))
+                    "text" -> if (goes(m, f)) {
+                        val content = Attachments.text(f)
+                        if (content == null) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya okunamadı.]")
+                        else sb.append("\n\n--- ").append(f.name).append(" ---\n```\n").append(content).append("\n```")
+                    }
+                    "image" -> if (sendBinary) images.add(Img(f.mime, Attachments.base64(f))) else sb.append("\n\n[Ek resim: ").append(f.name).append("]")
+                    "pdf" -> if (sendBinary) {
+                        if (p.kind == ApiKind.OPENAI) images.addAll(Attachments.pdfPages(f)) else pdfs.add(Attachments.base64(f))
+                    } else sb.append("\n\n[Ek PDF: ").append(f.name).append("]")
                 }
             }
-            val prev = msgs.lastOrNull()
+            val prev = out.lastOrNull()
             if (prev != null && prev.role == role) {
-                msgs[msgs.size - 1] = ReqMsg(role, prev.text + "\n\n" + sb, prev.images + images, prev.pdfs + pdfs)
-            } else msgs.add(ReqMsg(role, sb.toString(), images, pdfs))
+                out[out.size - 1] = ReqMsg(role, prev.text + "\n\n" + sb, prev.images + images, prev.pdfs + pdfs)
+            } else out.add(ReqMsg(role, sb.toString(), images, pdfs))
         }
-        while (msgs.isNotEmpty() && msgs.first().role != "user") msgs.removeAt(0)
+        while (out.isNotEmpty() && out.first().role != "user") out.removeAt(0)
         return ChatRequest(
-            system, msgs, chat.webSearch && p.webSearch,
+            system, out, chat.webSearch && p.webSearch,
             Prefs.temperature.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 2.0),
             Prefs.maxTokens.toIntOrNull()?.takeIf { it > 0 },
             Prefs.reasoning
         )
     }
 
-    /** Asks the chat's model for a summary, then opens a new chat that starts from it. */
+    /** Asks the chat's model for a summary, then makes a new chat that starts from it. Call on the main thread. */
     fun summarize(chat: Chat, done: (Chat?, String?) -> Unit) {
         val models = candidates(chat, false)
         if (models.isEmpty()) {
-            done(null, Strings.get(R.string.err_no_model))
+            done(null, Errors.NO_MODEL)
             return
         }
-        scope.launch {
+        val history = chat.messages.toList()
+        Bg.run task@{
             var lastError: ApiException? = null
             for (ref in models) {
                 val p = Providers.get(ref.provider) ?: continue
                 try {
-                    val base = buildRequest(chat, ref, p, null)
-                    val ask = ReqMsg("user", Strings.get(R.string.summary_request))
+                    val base = buildRequest(chat, history, ref, p, mark = false).withoutAdvanced()
+                    val ask = "Bu sohbeti, yeni bir sohbette kaldığımız yerden devam edebilmem için ayrıntılı biçimde özetle. " +
+                        "Konuşulan konuları, verilen kararları, önemli bilgileri, kod ve dosya adlarını ve yarım kalan işleri yaz. Sadece özeti yaz."
                     val msgs = base.messages.toMutableList()
                     if (msgs.lastOrNull()?.role == "user") {
                         val l = msgs.removeAt(msgs.size - 1)
-                        msgs.add(ReqMsg("user", l.text + "\n\n" + ask.text, l.images, l.pdfs))
-                    } else msgs.add(ask)
-                    val text = Api.complete(p, ref.model, ChatRequest(base.system, msgs, false, base.temperature, null, ""))
+                        msgs.add(ReqMsg("user", l.text + "\n\n" + ask, l.images, l.pdfs))
+                    } else msgs.add(ReqMsg("user", ask))
+                    val text = Api.complete(p, ref.model, ChatRequest(base.system, msgs, false))
                     if (text.isBlank()) throw ApiException(ErrKind.BUSY)
-                    val n = Chat(title = Strings.get(R.string.summary_chat_title, chat.title), model = chat.model, webSearch = chat.webSearch, profile = chat.profile)
-                    n.messages.add(Message(role = "user", text = Strings.get(R.string.summary_intro) + "\n\n" + text.trim(), state = "summary"))
-                    ChatStore.save(n)
-                    main.post { done(n, null) }
-                    return@launch
+                    Bg.ui {
+                        val n = Chat(title = (chat.title.ifBlank { "Sohbet" } + " (devamı)").take(80), model = chat.model, webSearch = chat.webSearch, profile = chat.profile)
+                        n.messages.add(Message(role = "user", text = "Önceki sohbetimizin özeti aşağıda. Buradan devam edelim.\n\n" + text.trim(), state = "summary"))
+                        ChatStore.save(n)
+                        done(n, null)
+                    }
+                    return@task
                 } catch (e: ApiException) {
                     lastError = e
                     if (!e.canFallback) break
@@ -316,31 +353,23 @@ object Generator {
                     break
                 }
             }
-            val msg = lastError?.let { Errors.message(it, false) } ?: Strings.get(R.string.err_unknown)
-            main.post { done(null, msg) }
+            val msg = lastError?.let { Errors.message(it) } ?: "Beklenmedik bir hata oluştu. Yeniden deneyin."
+            Bg.ui { done(null, msg) }
         }
     }
 
     /** Tries the provider: lists its models and keeps them for the model picker. */
     fun testProvider(p: ProviderDef, done: (List<ModelInfo>?, ApiException?) -> Unit) {
-        scope.launch {
+        Bg.run {
             try {
                 val list = Api.listModels(p)
                 Providers.setModels(p, list)
-                main.post { done(list, null) }
+                Bg.ui { done(list, null) }
             } catch (e: ApiException) {
-                main.post { done(null, e) }
+                Bg.ui { done(null, e) }
             } catch (e: Exception) {
-                main.post { done(null, ApiException(ErrKind.UNKNOWN, 0, e.toString())) }
+                Bg.ui { done(null, ApiException(ErrKind.UNKNOWN, 0, e.toString())) }
             }
         }
-    }
-
-    fun io(block: () -> Unit) {
-        scope.launch { block() }
-    }
-
-    fun post(block: () -> Unit) {
-        main.post(block)
     }
 }

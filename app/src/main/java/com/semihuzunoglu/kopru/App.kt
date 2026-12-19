@@ -1,7 +1,10 @@
 package com.semihuzunoglu.kopru
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import androidx.appcompat.app.AppCompatDelegate
+import java.util.concurrent.Executors
 
 class App : Application() {
     override fun onCreate() {
@@ -10,15 +13,6 @@ class App : Application() {
         Prefs.init(this)
         applyTheme()
         ChatStore.preload()
-        if (BuildConfig.DEBUG) {
-            // Reports any disk or network use on the main thread in debug builds.
-            android.os.StrictMode.setThreadPolicy(
-                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build()
-            )
-            android.os.StrictMode.setVmPolicy(
-                android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks().penaltyLog().build()
-            )
-        }
     }
 
     companion object {
@@ -35,4 +29,28 @@ class App : Application() {
             )
         }
     }
+}
+
+/** Background work and the way back to the screen. */
+object Bg {
+    private val pool = Executors.newCachedThreadPool()
+    private val main = Handler(Looper.getMainLooper())
+
+    fun run(block: () -> Unit) {
+        pool.execute(block)
+    }
+
+    fun ui(block: () -> Unit) {
+        main.post(block)
+    }
+
+    fun later(ms: Long, block: Runnable) {
+        main.postDelayed(block, ms)
+    }
+
+    fun cancel(block: Runnable) {
+        main.removeCallbacks(block)
+    }
+
+    val isMain: Boolean get() = Looper.myLooper() == Looper.getMainLooper()
 }

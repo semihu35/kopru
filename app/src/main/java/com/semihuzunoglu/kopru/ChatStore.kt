@@ -16,6 +16,9 @@ data class Attachment(
 ) {
     fun file() = File(path)
 
+    /** False for files of chats restored from a backup: backups never hold the files themselves. */
+    fun exists() = path.isNotEmpty() && File(path).exists()
+
     fun toJson() = JSONObject().put("name", name).put("kind", kind).put("path", path)
         .put("mime", mime).put("size", size).put("sent", sent)
 
@@ -34,7 +37,7 @@ class Message(
     var files: MutableList<Attachment> = mutableListOf(),
     var thinking: String = "",
     var model: ModelRef? = null,
-    /** "ok", "error", "stopped", "summary" */
+    /** "ok", "error", "stopped", "summary" (a user message that carries the summary of an earlier chat) */
     var state: String = "ok",
     var errorDetail: String = "",
     val time: Long = System.currentTimeMillis(),
@@ -52,14 +55,6 @@ class Message(
         put("model", model?.encode() ?: ""); put("state", state); put("error", errorDetail); put("time", time)
         put("files", JSONArray(files.map { it.toJson() }))
         put("in", inTokens); put("out", outTokens); put("cost", cost); put("est", estimated)
-    }
-
-    fun copyFull(): Message = from(toJson()).let { m ->
-        Message(
-            role = m.role, text = m.text, files = m.files, thinking = m.thinking, model = m.model, state = m.state,
-            errorDetail = m.errorDetail, time = m.time, inTokens = m.inTokens, outTokens = m.outTokens,
-            cost = m.cost, estimated = m.estimated
-        )
     }
 
     companion object {
@@ -118,78 +113,85 @@ class Chat(
     }
 }
 
-/** Chats are kept as one JSON file each, only on this phone. */
+/**
+ * Chats are kept as one JSON file each, only on this phone.
+ *
+ * Messages of a chat are only added or removed on the main thread, and a chat is turned into
+ * JSON on the main thread too, so the list never changes while it is being written. The file
+ * itself is written on a background thread, one write at a time.
+ */
 object ChatStore {
     private val dir by lazy { File(App.instance.filesDir, "chats").apply { mkdirs() } }
     val attachDir by lazy { File(App.instance.filesDir, "attachments").apply { mkdirs() } }
     private var cache: MutableList<Chat>? = null
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var lastWarn = 0L
 
     @Synchronized
-    fun all(): List<Chat> {
-        // The first call reads every file; later calls only sort the copy in memory.
-        if (cache == null) {
-            cache = dir.listFiles { f -> f.name.endsWith(".json") }?.mapNotNull {
-                try { Chat.from(JSONObject(it.readText())) } catch (e: Exception) { null }
-            }?.toMutableList() ?: mutableListOf()
-        }
-        return cache!!.sortedWith(compareByDescending<Chat> { it.pinned }.thenByDescending { it.updated })
+    private fun loaded(): MutableList<Chat> {
+        cache?.let { return it }
+        val list = dir.listFiles { f -> f.name.endsWith(".json") }?.mapNotNull {
+            try { Chat.from(JSONObject(it.readText())) } catch (e: Exception) { null }
+        }?.toMutableList() ?: mutableListOf()
+        cache = list
+        return list
     }
 
-    fun get(id: String): Chat? = all().firstOrNull { it.id == id }
+    /** Pinned chats first, then the most recently used. */
+    @Synchronized
+    fun all(): List<Chat> = loaded().sortedWith(compareByDescending<Chat> { it.pinned }.thenByDescending { it.updated })
 
-    /** Writes happen one at a time on a background thread, so the screen never waits for the disk. */
-    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Synchronized
+    fun get(id: String): Chat? = loaded().firstOrNull { it.id == id }
 
-    /** Loads all chats in the background when the app starts. */
+    @Synchronized
+    fun count(): Int = loaded().size
+
+    /** Reads all chats in the background when the app starts, so the first screen does not wait. */
     fun preload() {
-        writer.execute { all() }
+        writer.execute { loaded() }
     }
 
     fun save(c: Chat) {
-        synchronized(this) {
-            all()
-            if (cache!!.none { it.id == c.id }) cache!!.add(c)
+        if (!Bg.isMain) {
+            Bg.ui { save(c) }
+            return
         }
-        writer.execute { write(c) }
+        synchronized(this) {
+            val l = loaded()
+            if (l.none { it.id == c.id }) l.add(c)
+        }
+        val json = try { c.toJson().toString() } catch (e: Exception) { null }
+        if (json == null) { warn(); return }
+        val id = c.id
+        writer.execute { write(id, json) }
     }
 
-    /** For code that already runs in the background and needs the file written before going on. */
-    fun saveNow(c: Chat) {
-        synchronized(this) {
-            all()
-            if (cache!!.none { it.id == c.id }) cache!!.add(c)
-        }
-        write(c)
-    }
-
-    private fun write(c: Chat) {
-        // The screen may add a message while the file is being prepared; then the copy is simply taken again.
-        var json: String? = null
-        for (attempt in 0 until 3) {
-            try {
-                json = synchronized(c) { c.toJson().toString() }
-                break
-            } catch (e: ConcurrentModificationException) {
-                Thread.sleep(20)
-            } catch (e: Exception) {
-                return
-            }
-        }
-        if (json == null) return
-        val f = File(dir, c.id + ".json")
-        val tmp = File(dir, c.id + ".tmp")
+    private fun write(id: String, json: String) {
+        val f = File(dir, "$id.json")
+        val tmp = File(dir, "$id.tmp")
         try {
             tmp.writeText(json)
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
-        } catch (e: Exception) { }
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                if (!tmp.renameTo(f)) throw java.io.IOException("rename")
+            }
+        } catch (e: Exception) {
+            warn()
+        }
+    }
+
+    /** Says once in a while that saving failed, for example when the phone's storage is full. */
+    private fun warn() {
+        val now = System.currentTimeMillis()
+        if (now - lastWarn < 30_000) return
+        lastWarn = now
+        Bg.ui { say("Sohbet kaydedilemedi. Telefonun depolama alanı dolmuş olabilir.") }
     }
 
     fun delete(c: Chat) {
-        synchronized(this) {
-            all()
-            cache!!.removeAll { it.id == c.id }
-        }
-        val files = c.messages.flatMap { it.files }.map { it.file() }
+        synchronized(this) { loaded().removeAll { it.id == c.id } }
+        val files = c.messages.toList().flatMap { it.files }.map { it.file() }
         writer.execute {
             File(dir, c.id + ".json").delete()
             files.forEach { it.delete() }
@@ -197,27 +199,31 @@ object ChatStore {
     }
 
     fun deleteAll() {
-        val list = all().toList()
-        synchronized(this) { cache!!.clear() }
+        val list = synchronized(this) { loaded().toList().also { cache?.clear() } }
         writer.execute {
             list.forEach { File(dir, it.id + ".json").delete() }
             attachDir.listFiles()?.forEach { it.delete() }
         }
     }
 
+    /** Runs in the background. A chat that changes meanwhile is read from a copy of its list. */
     fun search(q: String): List<Chat> {
-        val n = Text.fold(q)
-        if (n.isBlank()) return all()
-        return all().filter { c ->
-            Text.fold(c.title).contains(n) || c.messages.any { Text.fold(it.text).contains(n) }
+        val n = Text.fold(q.trim())
+        val list = all()
+        if (n.isEmpty()) return list
+        return list.filter { c ->
+            if (Text.fold(c.title).contains(n)) return@filter true
+            val msgs = try { ArrayList(c.messages) } catch (e: Exception) { return@filter false }
+            msgs.any { m -> m != null && Text.fold(m.text).contains(n) }
         }
     }
 
-    fun replaceAll(list: List<Chat>) {
+    /** Adds restored chats; a chat with the same id is replaced. Call on the main thread. */
+    fun putAll(list: List<Chat>) {
         synchronized(this) {
-            all()
-            list.forEach { n -> cache!!.removeAll { it.id == n.id }; cache!!.add(n) }
+            val l = loaded()
+            list.forEach { n -> l.removeAll { it.id == n.id }; l.add(n) }
         }
-        list.forEach { c -> writer.execute { write(c) } }
+        list.forEach { save(it) }
     }
 }

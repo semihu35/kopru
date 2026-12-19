@@ -1,48 +1,55 @@
-# Changelog
+# Değişiklikler
+
+## 2.0
+
+Köprü sıfırdan, daha sade bir temel üzerine yeniden kuruldu.
+
+### Temel
+
+- Ekranlar Android'in kendi düz düğmeleri, yazıları ve anahtarlarıyla yapıldı. Material tasarım kütüphanesi ve Android'in uygulamaya özel dil altyapısı tamamen çıkarıldı. Tema sade AppCompat teması.
+- Uygulama yalnızca Türkçe. İngilizce metinler, dil seçme ekranı, dil ayarı ve dil işaretleme kodu kaldırıldı.
+- Yardım, Hakkında ve Gizlilik sayfaları tek parça kuruluyor; her başlık, paragraf ve madde ayrı okunuyor. Yardım konuları kendi sayfalarında açılıyor.
+- Uygulama küçültülerek derleniyor.
+
+### Ana ekran ve menü
+
+- Ana ekran sadeleşti: üstte Menü düğmesi ve sohbetin adı, ortada mesajlar, altta model düğmesi, mesaj kutusu, Ekle, Dikte ve Gönder.
+- Menü ekranın sağından açılıyor. Sohbet seçenekleri, web araması, sohbetlerde arama, ayarlar ve sohbet geçmişi burada. Talimat profilleri ve yedekleme yalnızca Ayarlar'da.
+- Yanıt başlıkları artık yalnızca "Yanıt" diyor. Model adı, token sayısı ve ücret yanıtın seçeneklerindeki Yanıt bilgisi'nde.
+- Sohbet listesinde zaman kısa söyleniyor (bugün, dün ya da gün ve ay) ve sabitlenen sohbetlerde "sabitli" yazıyor.
+
+### Düzeltmeler
+
+- Ayrı görsel modeli seçiliyken resim gönderip yazıyla devam edince eski resmin metin modeline gitmesi ve sohbetin bozulması düzeltildi.
+- Resim ve PDF'ler artık her mesajda yeniden gönderilmiyor.
+- Yedekten dönen, resim ya da PDF içeren sohbetlerde her mesajın hata vermesi düzeltildi. Telefonda olmayan ekler "bu telefonda yok" diye gösteriliyor.
+- Gelişmiş ayarları kabul etmeyen modeller artık hata vermiyor; yanıt ayarsız olarak yeniden isteniyor.
+- Gemini'de yanlış anahtar artık "anahtar kabul edilmedi" olarak bildiriliyor.
+- Ücretsiz ve ücretli etiketleri düzeltildi. Yalnızca ücretsiz olduğu bilinen modellere ücretsiz deniyor; ücretli olabilecek modele geçmeden önce soruluyor.
+- Yedeği birleştirerek geri yüklemek artık telefondaki ayarların, sağlayıcıların ve sohbetlerin üstüne yazmıyor.
+- Yedek model sırası ve talimat profilleri sayfalarında düğmeye basınca okuma odağının kaybolması düzeltildi.
+- Sohbet ekranındaki ekran okuyucu eylemleri artık her satırda yeniden kurulmuyor.
+- Yanıt yazılırken metnin saniyede birkaç kez baştan yazılması ve yıldız işaretlerinin okunması düzeltildi.
+- Kaydedilemeyen sohbet artık sessizce kaybolmuyor; kaydetme hep aynı sırayla yapılıyor, sorun olursa söyleniyor.
+- Menüde arama yaparken nadiren yaşanan çökme düzeltildi.
+- Başka bir uygulamadan paylaşınca Köprü'nün o uygulamanın içinde açılması düzeltildi.
+- Bildirime dokununca ve paylaşınca da açılış ekranı gösteriliyor.
+- Bildirim izni artık mesaj gönderirken değil, uygulama ilk açıldığında soruluyor.
+- İki sohbetin bitiş bildirimleri artık birbirinin üstüne yazılmıyor.
+- "C#" gibi diyezle biten başlıklar ve "100. yıl" gibi satırlar artık doğru gösteriliyor.
+- Yan çekilmiş fotoğraflar doğru yöne çevriliyor. 32 MB'den büyük PDF'ler eklenmiyor.
+- Kod düğmeleri "Python kodunu kopyala" gibi okunuyor.
+- Android'in Google yedeği artık sohbetleri ve ayarları almıyor. Gizlilik politikası buna göre güncellendi.
+- Güncelleme penceresi, imzası farklı bir sürüme geçerken ne yapılacağını doğru anlatıyor.
 
 ## 1.2
 
-- Much faster everywhere. Storage, key encryption, backups, file reading and Markdown are handled in the background, so the screen never waits for them. Lists redraw only the rows that changed, and replies are parsed once and kept.
-- Help, About, Privacy policy, Settings and Providers are now light lists that only build the rows on screen.
-- Text is marked with a language only when it differs from the phone's language, so the speech engine no longer switches voices on every item.
-- New navigation menu on the left, as in the well-known AI chat apps: new chat, search, chat history with pinned chats first, and Settings, Instruction profiles, Back up and restore, Help, About and Privacy. Pin, rename and delete are in the screen reader's actions menu on each chat and in a long press. The app now opens straight on a chat.
-- Chats open in place, so the message box stays the same and voice typing is never cut off. Each chat keeps its unsent draft while the app is open.
-- Replies are never read out on their own any more. When a reply is finished you only hear "Response complete". The automatic reading switch is gone; Read last reply and Read aloud stay.
-- Settings use choice windows that say the current value. Backup and restore has its own screen.
-- EVREN's address comes filled in, and the app says clearly when the EVREN terms of use have not been accepted yet.
-- Help, About, Privacy policy and the documents are updated in both languages.
+- Sohbet geçmişi için gezinme menüsü, yanıtların kendiliğinden okunmaması, hız iyileştirmeleri ve EVREN için hazır adres.
 
 ## 1.1
 
-- Each message now has a single Options button. The same actions are also in the screen reader's actions menu on every part of the message: copy, share, read aloud, save, regenerate, edit, delete and start a new chat from that message.
-- Long replies are read in parts within one announcement, so they are not cut off. Automatic reading stays on by default and can be turned off.
-- The chat list keeps focus steady when a section opens or a reply arrives.
-- Bare web addresses in replies become real links.
-- Token count for every reply and for the whole chat, with the estimated price when the service publishes prices. A notice appears when a single reply sends a very large amount.
-- Before switching from a free model to a paid one, the app asks first. This can be turned off.
-- Instruction profiles: save several instructions and choose one for each chat. The instructions box of 1.0 becomes a profile.
-- Replies keep coming when the screen locks or another app is opened. A notification tells you when a reply is finished.
-- Delete a single message, or start a new chat from any message.
-- Advanced settings: temperature, maximum reply length and thinking level.
-- With a password, the whole backup is now encrypted, chats included. Restore can merge with or replace the chats on the phone. Backup files carry a format version.
-- Check for a new version from Settings, only when you press the button.
-- Zip archives: build, dependency and version control folders and binary files are skipped; very large or very crowded archives are stopped safely.
-- Custom providers on your home network (for example Ollama or LM Studio) can use plain http. Plain http is refused for addresses on the internet.
-- Export a whole chat as a text file or share it.
+- Mesaj seçenekleri, talimat profilleri, kullanım ve ücret bilgisi, arka planda yanıt, gelişmiş ayarlar, parolalı yedek ve güncelleme denetimi.
 
 ## 1.0
 
-First release of Köprü.
-
-- Chat with your own API keys: EVREN, OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI), Cerebras and any OpenAI-compatible service.
-- Turkish and English interface; the language is asked on first launch and can be changed in Settings.
-- Built for screen readers: every control is labeled, headings and expandable sections are marked, replies are split into readable parts.
-- Replies rendered from Markdown: headings, lists, code blocks with copy and save, tables read row by row.
-- Quiet sound or vibration while a reply is written; the reply is read once when it is finished.
-- Fallback order: another model takes over when one is busy or out of quota, and you are told.
-- Attach files, zip archives, images, PDF and office documents.
-- Dictate button and full support for the keyboard's voice typing.
-- Chat list with search, rename, pin and delete; per-chat model; web search where the provider supports it.
-- Summarize a long chat into a new one.
-- Backup and restore in one file; API keys only with a password you choose.
-- No server, no ads, no analytics. Chats stay on the phone.
+- İlk sürüm.

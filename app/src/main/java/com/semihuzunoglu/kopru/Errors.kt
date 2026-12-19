@@ -1,44 +1,43 @@
 package com.semihuzunoglu.kopru
 
-/** Turns provider errors into plain sentences in the app's language. */
+/** Turns provider errors into plain Turkish sentences. */
 object Errors {
+    const val NO_MODEL = "Kullanılabilecek bir model yok. Menüden Ayarlar'a, oradan Sağlayıcılar'a girip bir sağlayıcıya API anahtarı girin ve bir model seçin."
+
     fun message(e: ApiException, noModel: Boolean = false): String {
-        if (noModel || (e.kind == ErrKind.NO_ADDRESS && e.code == -1)) return Strings.get(R.string.err_no_model)
-        return Strings.get(
-            when (e.kind) {
-                ErrKind.NO_INTERNET -> R.string.err_no_internet
-                ErrKind.NO_ADDRESS -> R.string.err_no_address
-                ErrKind.INSECURE -> R.string.err_insecure
-                ErrKind.KEY -> R.string.err_key
-                ErrKind.BALANCE -> R.string.err_balance
-                ErrKind.NOT_FOUND -> R.string.err_not_found
-                ErrKind.LIMIT -> R.string.err_limit
-                ErrKind.BUSY -> R.string.err_busy
-                ErrKind.TOO_LONG -> R.string.err_too_long
-                ErrKind.IMAGE -> R.string.err_image
-                ErrKind.BAD_REQUEST -> R.string.err_bad_request
-                ErrKind.TIMEOUT -> R.string.err_timeout
-                ErrKind.BLOCKED -> R.string.err_blocked
-                ErrKind.TERMS -> R.string.err_terms
-                ErrKind.CANCELED -> R.string.reply_stopped
-                ErrKind.UNKNOWN -> R.string.err_unknown
-            }
-        )
+        if (noModel) return NO_MODEL
+        return when (e.kind) {
+            ErrKind.NO_INTERNET -> "İnternete bağlanılamadı. Bağlantınızı kontrol edip yeniden deneyin."
+            ErrKind.NO_ADDRESS -> "Sağlayıcının adresi boş ya da hatalı. Sağlayıcı ayarlarından adresi kontrol edin."
+            ErrKind.INSECURE -> "Bu adres şifresiz http kullanıyor. Şifresiz bağlantıya yalnızca ev ya da iş ağınızdaki adreslerde izin verilir. İnternetteki servisler için https kullanın."
+            ErrKind.KEY -> "API anahtarı kabul edilmedi. Anahtarın doğru yazıldığını ve hâlâ geçerli olduğunu kontrol edin."
+            ErrKind.BALANCE -> "Bu hesabın bakiyesi ya da kullanım hakkı bitmiş. Sağlayıcının sitesinden hesabınızı kontrol edin."
+            ErrKind.NOT_FOUND -> "Model bulunamadı. Adı değişmiş ya da kaldırılmış olabilir. Başka bir model seçin."
+            ErrKind.LIMIT -> "Kullanım sınırına ulaşıldı. Biraz bekleyip yeniden deneyin ya da başka bir model seçin."
+            ErrKind.BUSY -> "Sağlayıcı şu anda yoğun ya da geçici bir sorun yaşıyor. Biraz sonra yeniden deneyin."
+            ErrKind.TOO_LONG -> "Sohbet ya da gönderilen dosyalar bu model için çok uzun. Sohbeti özetleyip yeni sohbette devam edebilir ya da daha büyük kapasiteli bir model seçebilirsiniz."
+            ErrKind.IMAGE -> "Bu model resim ya da belge okuyamıyor. Ayarlar'dan ayrı bir görsel ve belge modeli seçebilirsiniz."
+            ErrKind.BAD_REQUEST -> "Sağlayıcı isteği kabul etmedi. Başka bir model deneyin. Sorun sürerse teknik ayrıntıya bakabilirsiniz."
+            ErrKind.PARAM -> "Model, Gelişmiş ayarlardaki bir değeri kabul etmedi. Ayarlar'daki Gelişmiş ayarları varsayılana döndürüp yeniden deneyin."
+            ErrKind.TIMEOUT -> "Sağlayıcı zamanında yanıt vermedi. Yeniden deneyin."
+            ErrKind.BLOCKED -> "Sağlayıcı bu isteği engelledi. İçerik kuralları ya da bölge kısıtlaması nedeniyle olabilir."
+            ErrKind.TERMS -> "EVREN kullanım şartları henüz onaylanmamış. EVREN sitesine e-Devlet ile girin, kullanım şartlarını bir kez onaylayın, sonra yeniden deneyin."
+            ErrKind.CANCELED -> "Yanıt durduruldu."
+            ErrKind.UNKNOWN -> "Beklenmedik bir hata oluştu. Yeniden deneyin."
+        }
     }
 
     /** A few words, used when another model takes over. */
-    fun short(k: ErrKind): String = Strings.get(
-        when (k) {
-            ErrKind.KEY -> R.string.short_key
-            ErrKind.BALANCE -> R.string.short_balance
-            ErrKind.NOT_FOUND -> R.string.short_not_found
-            ErrKind.LIMIT -> R.string.short_limit
-            ErrKind.TIMEOUT -> R.string.short_timeout
-            ErrKind.IMAGE -> R.string.short_image
-            ErrKind.TERMS -> R.string.short_terms
-            else -> R.string.short_busy
-        }
-    )
+    fun short(k: ErrKind): String = when (k) {
+        ErrKind.KEY -> "Anahtar kabul edilmedi"
+        ErrKind.BALANCE -> "Bakiye bitti"
+        ErrKind.NOT_FOUND -> "Model bulunamadı"
+        ErrKind.LIMIT -> "Kullanım sınırı doldu"
+        ErrKind.TIMEOUT -> "Yanıt gecikti"
+        ErrKind.IMAGE -> "Model resim okuyamıyor"
+        ErrKind.TERMS -> "Kullanım şartları onaylanmamış"
+        else -> "Model yanıt vermedi"
+    }
 
     fun describe(e: ApiException): String {
         val code = if (e.code > 0) "HTTP ${e.code}" else ""
