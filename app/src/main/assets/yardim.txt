@@ -98,12 +98,25 @@ Sağlayıcılar sayfasına Menü, Ayarlar, Sağlayıcılar yoluyla girersiniz. H
 Sayfadan kaydetmeden çıksanız bile yazdığınız adres ve anahtar saklanır.
 ## Anahtarı nereden alırım
 Genel yol şudur: servisin sitesine üye olun, hesap ayarlarında API ya da API keys bölümünü bulun, yeni bir anahtar oluşturup kopyalayın.
-- EVREN: Adres hazır gelir. Anahtarı EVREN sitesine e-Devlet ile girip oluşturursunuz; EVREN anahtarları evren_llm_ ile başlar. Sitede kullanım şartlarını bir kez onaylamanız gerekir. Onaylamadan bağlanmaya çalışırsanız Köprü bunu söyler. EVREN panelinde farklı bir adres görürseniz adres kutusuna onu yazın.
+- EVREN: Adres hazır gelir. Anahtarı EVREN sitesine e-Devlet ile girip oluşturursunuz; EVREN anahtarları evren_llm_ ile başlar. Anahtarla ilk bağlantıda kullanım koşullarını bir kez de Köprü'den onaylamanız gerekir. Nasıl yapıldığı bir sonraki başlıkta. EVREN panelinde farklı bir adres görürseniz adres kutusuna onu yazın.
 - OpenRouter: Tek anahtarla yüzlerce modele ulaşırsınız.
 - Claude: Anahtar Anthropic'in geliştirici konsolundan alınır.
 - Gemini: Anahtar Google AI Studio'dan alınır.
 - ChatGPT: Anahtar OpenAI'ın geliştirici platformundan alınır. ChatGPT aboneliği API kullanımını kapsamaz, API için ayrıca bakiye gerekir.
 - DeepSeek, Mistral, Groq, Grok ve Cerebras: Anahtarlar her servisin kendi geliştirici sayfasından alınır.
+## EVREN anahtarı ve kullanım koşulları
+EVREN anahtarını şöyle alırsınız:
+- Tarayıcıda evren.ssyz.org.tr adresini açın ve e-Devlet ile giriş yapın.
+- Yönetim bölümündeki API Anahtarları sayfasına girin ve yeni bir anahtar oluşturun.
+- Oluşan anahtarı kopyalayın.
+- Köprü'de Ayarlar'dan Sağlayıcılar'a, oradan EVREN'e girin. Anahtarı yapıştırıp Kaydet'e, sonra Bağlantıyı dene düğmesine basın.
+EVREN, anahtarla gelen ilk isteklerde kullanım koşullarının o anahtarın hesabıyla bir kez onaylanmasını ister. Sitede koşulları kabul etmiş olsanız bile bu ayrı bir onaydır. Onay verilene kadar EVREN her isteği reddeder.
+Köprü bu durumu kendisi fark eder. Bağlantıyı dene düğmesine bastığınızda, modelleri yüklerken ya da sohbette mesaj gönderdiğinizde EVREN koşulların onaylanmadığını söylerse Kullanım koşulları sayfası kendiliğinden açılır.
+- Sayfanın başında ne olduğunu anlatan kısa bir açıklama, altında koşulların sürümü yazar.
+- Ardından koşulların tam metni gelir. Her başlık, paragraf ve madde ayrı satırdır; ekran okuyucuyla satır satır ya da başlık başlık gezebilirsiniz.
+- Sayfanın sonunda Kabul et ve Vazgeç düğmeleri vardır.
+Kabul et'e bastığınızda onay EVREN'e gönderilir, sayfa kapanır ve Köprü yaptığınız işlemi kendiliğinden yeniden dener: bağlantıyı yeniden dener, modelleri yeniden yükler ya da yanıtı yeniden ister. Bu onay bir kez yapılır; EVREN koşullarını değiştirirse sayfa yeniden açılabilir.
+Vazgeç derseniz EVREN'e hiçbir şey gönderilmez. Sayfayı sonra yeniden açmak için sağlayıcı sayfasındaki, model listesindeki ya da hata veren yanıtın altındaki Kullanım koşullarını aç düğmesine basın.
 ## Anahtarların güvenliği
 Anahtarlar telefonda şifreli saklanır ve ekranda gösterilmez. Ayrıntısı Gizlilik politikasında.
 
@@ -132,7 +145,7 @@ Her model satırında adı, servisin verdiği kimliği, biliniyorsa bir seferde 
 ## Nasıl çalışır
 Bir model yanıt vermediğinde, kullanım sınırına takıldığında, bakiyeniz bittiğinde ya da servis yoğun olduğunda Köprü sıradaki modele geçer ve bunu size söyler: önce sorunu, sonra devreye giren modeli duyarsınız.
 Önce sohbetin kendi modeli denenir, sonra yedek listedeki modeller sırayla gelir. Farklı servislerden model koymak işe yarar; bir servis çöktüğünde öbürü devam eder.
-Geçiş, yanıt yazılmaya başlamadan önce olur. Yanıtın bir kısmı geldikten sonra bağlantı koparsa gelen kısım saklanır ve yanıtın yarıda kesildiği yazar. İnternet bağlantınız yoksa ya da sohbet modele fazla uzun geliyorsa başka modele geçilmez, çünkü bu sorunlar model değiştirmekle çözülmez.
+Geçiş, yanıt yazılmaya başlamadan önce olur. Yanıtın bir kısmı geldikten sonra bağlantı koparsa gelen kısım saklanır ve yanıtın yarıda kesildiği yazar. İnternet bağlantınız yoksa, sohbet modele fazla uzun geliyorsa ya da EVREN kullanım koşullarının onaylanmasını istiyorsa başka modele geçilmez, çünkü bu sorunlar model değiştirmekle çözülmez.
 ## Sırayı kurmak
 Sırayı Ayarlar'daki Yedek model sırası sayfasında kurarsınız. Model ekle düğmesiyle listeye model eklenir. Her modelin adı bir başlıktır, altında Yukarı taşı, Aşağı taşı ve Kaldır düğmeleri vardır. Bir modeli taşıdığınızda okuma odağı o modelin yeni yerine gider.
 Yedek modele geçilmesini istemezseniz Ayarlar'daki Model yanıt vermezse sıradakine geç anahtarını kapatın.
@@ -200,7 +213,7 @@ Bu mesajı sil, yalnızca o mesajı sohbetten çıkarır. Sonraki mesajlar yerin
 Buradan yeni sohbet aç, sohbetin o mesaja kadarki kısmını yeni bir sohbete kopyalar. Eski sohbet olduğu gibi kalır. Bir konuda farklı bir yöne gitmek istediğinizde işe yarar. Yeni sohbetin adının sonunda dal yazar.
 Yanıt yazılırken silme, dallandırma ve düzenleme seçenekleri görünmez; yanıt bitince geri gelir.
 ## Hata veren yanıtlar
-Hata veren yanıtın yerinde hatanın açıklaması yazar. Altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur. Yeniden dene yalnızca sohbetin en sonundaki yanıtta çalışır.
+Hata veren yanıtın yerinde hatanın açıklaması yazar. Altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur. Hata EVREN'in kullanım koşullarıyla ilgiliyse bunlara Kullanım koşullarını aç düğmesi de eklenir. Yeniden dene yalnızca sohbetin en sonundaki yanıtta çalışır.
 ## Kaydetmek
 Kaydetme işlemlerinde telefonun kendi kaydetme ekranı açılır ve dosyanın nereye kaydedileceğini siz seçersiniz. Kod kaydederken dosya diline uygun uzantıyla iner; Kotlin kodu .kt, Python kodu .py olur. Dosya adını kaydetme ekranında değiştirebilirsiniz.
 
@@ -309,7 +322,7 @@ Servislerden gelen hatalar anlaşılır cümlelere çevrilir. Sık görülenler 
 - Bu model resim ya da belge okuyamıyor: Ayarlar'dan resim okuyabilen bir görsel ve belge modeli seçin.
 - Sohbet ya da dosyalar çok uzun: Sohbeti özetleyip yeni sohbette devam edin.
 - Model gelişmiş ayarlardaki bir değeri kabul etmedi: Gelişmiş ayarları varsayılana döndürün.
-- EVREN kullanım şartları onaylanmamış: EVREN sitesine e-Devlet ile girip kullanım şartlarını bir kez onaylayın, sonra yeniden deneyin.
+- EVREN kullanım koşulları onaylanmamış: Kullanım koşulları sayfası kendiliğinden açılır. Koşulları okuyup Kabul et düğmesine basın; Köprü ardından yeniden dener. Ayrıntısı Sağlayıcılar ve API anahtarları konusunda.
 ## Teknik ayrıntı
 Hatanın altındaki Teknik ayrıntı düğmesi servisin gönderdiği asıl mesajı gösterir. Bu mesaj servisin kendi dilindedir. Sorunu servisin destek ekibine anlatırken işinize yarar; Kopyala düğmesiyle panoya alabilirsiniz.
 ## Kaydetme sorunu

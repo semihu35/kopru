@@ -21,7 +21,7 @@ object Errors {
             ErrKind.PARAM -> "Model, Gelişmiş ayarlardaki bir değeri kabul etmedi. Ayarlar'daki Gelişmiş ayarları varsayılana döndürüp yeniden deneyin."
             ErrKind.TIMEOUT -> "Sağlayıcı zamanında yanıt vermedi. Yeniden deneyin."
             ErrKind.BLOCKED -> "Sağlayıcı bu isteği engelledi. İçerik kuralları ya da bölge kısıtlaması nedeniyle olabilir."
-            ErrKind.TERMS -> "EVREN kullanım şartları henüz onaylanmamış. EVREN sitesine e-Devlet ile girin, kullanım şartlarını bir kez onaylayın, sonra yeniden deneyin."
+            ErrKind.TERMS -> "EVREN, kullanım koşullarını bu API anahtarıyla bir kez onaylamanızı istiyor. Sitede verdiğiniz onay bunun yerine geçmiyor. Kullanım koşullarını aç düğmesiyle koşulları okuyup kabul edin; Köprü ardından yeniden dener."
             ErrKind.CANCELED -> "Yanıt durduruldu."
             ErrKind.UNKNOWN -> "Beklenmedik bir hata oluştu. Yeniden deneyin."
         }

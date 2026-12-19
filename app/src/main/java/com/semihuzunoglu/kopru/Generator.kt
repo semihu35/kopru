@@ -84,6 +84,7 @@ object Generator {
             var state = "ok"
             var text: String? = null
             var detail = ""
+            var kind = ""
             try {
                 if (models.isEmpty()) throw ApiException(ErrKind.NO_ADDRESS, -1, "no model")
                 var index = 0
@@ -108,6 +109,7 @@ object Generator {
                 if (e.kind == ErrKind.CANCELED || reply.text.isNotEmpty()) state = "stopped"
                 else {
                     state = "error"
+                    kind = e.kind.name
                     text = Errors.message(e, models.isEmpty())
                 }
             } catch (e: Exception) {
@@ -117,7 +119,7 @@ object Generator {
                     text = "Beklenmedik bir hata oluştu. Yeniden deneyin."
                 } else state = "stopped"
             }
-            Bg.ui { finish(chat, reply, state, text, detail) }
+            Bg.ui { finish(chat, reply, state, text, detail, kind) }
         }
     }
 
@@ -140,10 +142,11 @@ object Generator {
     }
 
     /** Runs on the main thread, where the chat's messages may change. */
-    private fun finish(chat: Chat, reply: Message, state: String, text: String?, detail: String) {
+    private fun finish(chat: Chat, reply: Message, state: String, text: String?, detail: String, kind: String) {
         Feedback.stopWriting()
         reply.state = state
         reply.errorDetail = detail
+        reply.errorKind = kind
         if (text != null) reply.text = text
         if (state == "stopped" && reply.text.isEmpty() && reply.thinking.isEmpty()) chat.messages.remove(reply)
         chat.updated = System.currentTimeMillis()

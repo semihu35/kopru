@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 2.1
+
+- EVREN'in kullanım koşulları onayı uygulamaya eklendi. EVREN, sitede verilen onaydan ayrı olarak koşulların anahtarla bir kez onaylanmasını istiyor; bu yapılana kadar her isteği reddediyor. Artık bu durumda Kullanım koşulları sayfası kendiliğinden açılıyor: koşulların tam metni satır satır okunuyor, sonda Kabul et ve Vazgeç düğmeleri var. Kabul edince onay gönderiliyor ve bağlantı, model listesi ya da yanıt kendiliğinden yeniden isteniyor. Vazgeç denirse hiçbir şey gönderilmiyor.
+- Sağlayıcı sayfasına, model listesine ve hata veren yanıtın altına Kullanım koşullarını aç düğmesi eklendi.
+- Kullanım koşulları onaylanmadığında artık yedek modele geçilmiyor; önce onay isteniyor.
+- Yardım'a EVREN anahtarının nasıl alındığı ve koşul onayının nasıl verildiği eklendi.
+
 ## 2.0
 
 Köprü sıfırdan, daha sade bir temel üzerine yeniden kuruldu.

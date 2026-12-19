@@ -1,6 +1,10 @@
 package com.semihuzunoglu.kopru
 
+import android.app.Activity
 import android.content.ClipboardManager
+import android.view.View
+import android.widget.Button
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.text.InputType
 import android.widget.EditText
@@ -20,6 +24,15 @@ class ProviderActivity : BaseActivity() {
     private lateinit var keyState: TextView
     private lateinit var status: TextView
     private var deleted = false
+    private lateinit var termsButton: Button
+
+    // After the terms are accepted, the connection is tried again.
+    private val openTerms = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            termsButton.visibility = View.GONE
+            test()
+        } else status.announce(status.text)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +43,7 @@ class ProviderActivity : BaseActivity() {
         }
         p = found
         val b = page(p.name)
-        if (p.id == "evren") b.addV(makeText("EVREN'in adresi hazır yazılı gelir. API anahtarını EVREN sitesine e-Devlet ile girip oluşturursunuz; anahtar evren_llm_ ile başlar. Sitede kullanım şartlarını bir kez onaylamanız gerekir, yoksa bağlantı kurulmaz. EVREN panelinde başka bir adres görürseniz adres kutusuna onu yazın.", 15f), 12)
+        if (p.id == "evren") b.addV(makeText("EVREN'in adresi hazır yazılı gelir. API anahtarını EVREN sitesine e-Devlet ile girip oluşturursunuz; anahtar evren_llm_ ile başlar. Anahtarla ilk bağlantıda EVREN kullanım koşullarını bir kez de buradan onaylamanızı ister; sitedeki onay bunun yerine geçmez. Bağlantıyı dene düğmesine bastığınızda koşullar sayfası kendiliğinden açılır. EVREN panelinde başka bir adres görürseniz adres kutusuna onu yazın.", 15f), 12)
         if (p.custom) {
             b.addV(makeText("OpenAI ile uyumlu çalışan herhangi bir servisi buradan ekleyebilirsiniz. Adres genellikle v1 ile biter. Ollama ya da LM Studio gibi ev ağınızdaki bir sunucu için http ile başlayan yerel adres de yazabilirsiniz.", 15f), 12)
             name = addField("Sağlayıcının adı", InputType.TYPE_CLASS_TEXT, p.name)
@@ -69,6 +82,9 @@ class ProviderActivity : BaseActivity() {
         b.addV(makeButton("Bağlantıyı dene") { test() })
         status = makeText("", 15f)
         b.addV(status)
+        termsButton = makeButton("Kullanım koşullarını aç") { openTerms.launch(TermsActivity.intent(this, p.id)) }
+        termsButton.visibility = View.GONE
+        b.addV(termsButton)
         b.addV(makeButton("Anahtarı sil") {
             confirm("Bu sağlayıcının anahtarı silinsin mi?", null, "Sil") {
                 Providers.setKey(p, null)
@@ -139,7 +155,14 @@ class ProviderActivity : BaseActivity() {
                 if (isDestroyed) return@testProvider
                 val msg = if (list != null) "Bağlantı başarılı. ${list.size} model bulundu." else "Bağlantı kurulamadı. " + Errors.message(err!!)
                 status.text = msg
-                status.announce(msg)
+                if (TermsActivity.needed(err)) {
+                    // EVREN wants its terms accepted with this key; the terms page opens at once.
+                    termsButton.visibility = View.VISIBLE
+                    openTerms.launch(TermsActivity.intent(this, p.id))
+                } else {
+                    termsButton.visibility = View.GONE
+                    status.announce(msg)
+                }
             }
         }
     }
