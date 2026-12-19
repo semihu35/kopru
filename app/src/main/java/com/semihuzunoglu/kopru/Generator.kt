@@ -78,7 +78,7 @@ object Generator {
         chat.updated = System.currentTimeMillis()
         Feedback.startWriting()
         ReplyService.begin(App.instance)
-        // The request is built here, on the main thread, from a copy of the messages.
+        // The messages are copied here, on the main thread, where they change; the request is built from the copy.
         val history = chat.messages.filter { it !== reply }
         Bg.run {
             var state = "ok"
@@ -155,7 +155,8 @@ object Generator {
                 nearlyFull = true
             }
         }
-        ChatStore.save(chat)
+        // A chat deleted while its reply was running stays deleted.
+        if (ChatStore.get(chat.id) != null) ChatStore.save(chat)
         runningChat = null
         runningReply = null
         holder = null
@@ -280,10 +281,10 @@ object Generator {
             val images = mutableListOf<Img>()
             val pdfs = mutableListOf<String>()
             val sendBinary = m === newestUser || (resend && m === lastWithBinary)
-            m.files.forEach { f ->
+            m.files.forEach file@{ f ->
                 if (!f.exists()) {
                     if (f.kind != "text" || f.sent) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya bu telefonda yok.]")
-                    return@forEach
+                    return@file
                 }
                 when (f.kind) {
                     "text" -> if (f.sent) {
@@ -319,7 +320,7 @@ object Generator {
             return
         }
         val history = chat.messages.toList()
-        Bg.run {
+        Bg.run task@{
             var lastError: ApiException? = null
             for (ref in models) {
                 val p = Providers.get(ref.provider) ?: continue
@@ -340,7 +341,7 @@ object Generator {
                         ChatStore.save(n)
                         done(n, null)
                     }
-                    return@run
+                    return@task
                 } catch (e: ApiException) {
                     lastError = e
                     if (!e.canFallback) break

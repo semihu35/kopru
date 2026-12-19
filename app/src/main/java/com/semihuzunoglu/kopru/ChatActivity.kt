@@ -564,8 +564,8 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             return
         }
         input.announce("Sohbet özetleniyor.")
-        Generator.summarize(chat) { n, err ->
-            if (isDestroyed) return@summarize
+        Generator.summarize(chat) done@{ n, err ->
+            if (isDestroyed) return@done
             if (n != null) {
                 openChat(n)
                 input.announce("Özet hazır, yeni sohbet açıldı.")

@@ -82,14 +82,15 @@ object Attachments {
                 f.outputStream().use { o ->
                     val buf = ByteArray(65536)
                     var total = 0L
+                    var tooBig = false
                     while (true) {
                         val n = i.read(buf)
                         if (n < 0) break
                         total += n
-                        if (total > MAX_PDF) return@use
+                        if (total > MAX_PDF) { tooBig = true; break }
                         o.write(buf, 0, n)
                     }
-                    ok = true
+                    ok = !tooBig
                 }
             }
         } finally {
