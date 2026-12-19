@@ -21,12 +21,25 @@ object Text {
     fun locale(lang: String): Locale = if (lang == "tr") trLocale else Locale.US
 
     /**
+     * The phone's own language. Screen readers speak in this language by default, so text in this
+     * language needs no mark. Marking every text forces the speech engine to switch voices on each
+     * item, which makes screen readers respond slowly.
+     */
+    val systemLang: String
+        get() = android.content.res.Resources.getSystem().configuration.locales[0].language.let { if (it == "tr") "tr" else "en" }
+
+    /** True when text in [lang] must carry a language mark to be spoken with the right voice. */
+    fun needsMark(lang: String) = lang != systemLang
+
+    /**
      * Marks text with a language so screen readers pick the right voice.
      * Without this, some readers speak Turkish words with an English voice or the other way round.
      */
     fun span(cs: CharSequence?, lang: String? = null, c: Context? = null): CharSequence {
         if (cs.isNullOrEmpty()) return cs ?: ""
-        val l = locale(lang ?: uiLang(c))
+        val target = lang ?: uiLang(c)
+        if (!needsMark(target)) return cs
+        val l = locale(target)
         val s = if (cs is SpannableString) cs else SpannableString(cs)
         s.getSpans(0, s.length, LocaleSpan::class.java).forEach { s.removeSpan(it) }
         s.setSpan(LocaleSpan(l), 0, s.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
@@ -48,12 +61,14 @@ object Text {
         "on", "be", "can", "your", "not", "or", "as", "have", "will", "from", "what", "how", "yes"
     )
 
+    private val wordRegex = Regex("[\\p{L}]+")
+
     fun detect(s: String): String? {
         val sample = if (s.length > 4000) s.substring(0, 4000) else s
         var tr = 0
         var en = 0
         sample.forEach { if (it in "ğĞışŞİçÇöÖüÜ") tr += 2 }
-        Regex("[\\p{L}]+").findAll(sample.lowercase(trLocale)).forEach {
+        wordRegex.findAll(sample.lowercase(trLocale)).forEach {
             val w = it.value
             if (w in trWords) tr += 3
             if (w in enWords) en += 3

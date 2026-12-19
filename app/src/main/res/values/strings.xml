@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="backup_and_restore">Back up and restore</string>
+    <string name="empty_is_default">If you leave it empty, the model\'s own default is used.</string>
+    <string name="err_terms">The EVREN terms of use have not been accepted yet. Sign in to the EVREN site with e-Devlet, accept the terms of use once, then try again.</string>
+    <string name="short_terms">The terms of use are not accepted</string>
+    <string name="navigation_menu">Navigation menu</string>
+    <string name="open_navigation">Open navigation menu</string>
+    <string name="reply_done_note">Replies are never read out on their own. When a reply is finished, you only hear \"Response complete\"; you move through the reply in the list yourself or press Read last reply in the chat.</string>
+    <string name="restoring">Restoring the backup, please wait.</string>
+    <string name="value_line">%1$s: %2$s</string>
     <string name="app_name">Köprü</string>
     <string name="splash_line1">Coded and developed by Semih Uzunoğlu.</string>
     <string name="splash_line2">You can find detailed information in the Help section.</string>
@@ -33,7 +42,6 @@
     <string name="chat_deleted">Chat deleted.</string>
     <string name="close">Close</string>
     <string name="cancel">Cancel</string>
-    <string name="more_options">More options</string>
     <string name="chat_options">Chat options</string>
     <string name="web_search">Web search</string>
     <string name="context_nearly_full">This chat is close to the amount the model can read at once. You can summarize it and continue in a new chat.</string>
@@ -60,7 +68,7 @@
     <string name="no_model_title">No model selected</string>
     <string name="sent_waiting">Sent, waiting for the reply.</string>
     <string name="reply_stopped">Reply stopped.</string>
-    <string name="reply_ready">The reply is ready.</string>
+    <string name="reply_ready">Response complete.</string>
     <string name="reply_cut">The reply was cut short.</string>
     <string name="files_not_sent_title">Some files were not sent</string>
     <string name="files_not_sent_body">These files went over the amount the model can read at once. You can pick some of them and send them in a separate message.</string>
@@ -136,7 +144,6 @@
     <string name="reasoning_medium">Medium</string>
     <string name="reasoning_high">High</string>
     <string name="reasoning_note">The thinking level is used by thinking models on Claude, Gemini, ChatGPT, Grok, Groq, Cerebras and OpenRouter. A higher level makes replies slower and uses more tokens.</string>
-    <string name="save_advanced">Save advanced settings</string>
     <string name="reset_advanced">Restore defaults</string>
     <string name="advanced_reset_done">Advanced settings restored to defaults.</string>
     <string name="ask_before_paid">Ask before switching from a free model to a paid one</string>
@@ -148,7 +155,7 @@
     <string name="channel_writing">Replies being written</string>
     <string name="channel_done">Finished replies</string>
     <string name="notify_writing">A reply is being written</string>
-    <string name="notify_done">The reply is ready</string>
+    <string name="notify_done">Response complete</string>
     <string name="notify_failed">The reply failed</string>
     <string name="high_usage">About %1$d tokens were sent for this reply. Long chats and large files cost more; you can summarize the chat and continue in a new one.</string>
     <string name="usage_tokens">Input %1$d, output %2$d tokens.</string>
@@ -249,7 +256,7 @@
     <string name="add_custom">Add custom provider</string>
     <string name="custom_name_hint">Provider name</string>
     <string name="add">Add</string>
-    <string name="evren_note">You can find the EVREN address and API key in the EVREN panel you open through e-Devlet. Enter the address in the box below and the key in the key box.</string>
+    <string name="evren_note">The EVREN address is filled in for you. You create the API key on the EVREN site after signing in with e-Devlet; the key starts with evren_llm_. You have to accept the terms of use on the site once, otherwise the connection does not work. If the EVREN panel shows a different address, type that one in the address box.</string>
     <string name="custom_note">Here you can add any service that works like the OpenAI API. The address usually ends with v1.</string>
     <string name="provider_name">Name</string>
     <string name="address">Address</string>
@@ -302,7 +309,6 @@
     <string name="instructions_note">An instruction profile is text sent to the model throughout a chat, such as Coding or Short answers. Chats without a profile send no instructions to the model.</string>
     <string name="instructions_hint">For example: Answer briefly, in bullet points.</string>
     <string name="replies">Replies</string>
-    <string name="auto_read">Read the reply aloud when it is finished</string>
     <string name="while_writing">While a reply is being written</string>
     <string name="feedback_sound">Play a soft sound</string>
     <string name="feedback_vibrate">Vibrate softly</string>

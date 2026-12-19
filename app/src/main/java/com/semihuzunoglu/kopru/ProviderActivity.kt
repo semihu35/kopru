@@ -2,6 +2,10 @@ package com.semihuzunoglu.kopru
 
 import android.content.ClipboardManager
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.text.InputType
 import android.view.View
 import android.widget.EditText
@@ -108,47 +112,49 @@ class ProviderActivity : BaseActivity() {
         Ui.setLabel(keyState, str(if (Providers.hasKey(p)) R.string.key_saved else R.string.key_missing))
     }
 
-    private fun save(announce: Boolean): Boolean {
+    /** Saves the address and the key. Encrypting the key uses the Android Keystore, so it runs in the background. */
+    private fun save(announce: Boolean, then: (() -> Unit)? = null) {
         val u = url.text.toString().trim().trimEnd('/')
         if (u.isNotEmpty() && !u.startsWith("https://") && !u.startsWith("http://")) {
             Ui.announce(url, str(R.string.address_invalid))
             Ui.setLabel(status, str(R.string.address_invalid))
-            return false
+            return
         }
         Providers.setUrl(p, u)
-        val k = key.text.toString().trim()
-        if (k.isNotEmpty()) {
-            Providers.setKey(p, k)
-            key.text?.clear()
-        }
         name?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let {
             Providers.renameCustom(p.id, it)
             p = Providers.get(p.id) ?: p
             title = Text.span(p.name, c = this)
         }
-        updateKeyState()
-        if (announce) {
-            Ui.setLabel(status, str(R.string.saved))
-            Ui.announce(status, str(R.string.saved))
+        val k = key.text.toString().trim()
+        if (k.isNotEmpty()) key.text?.clear()
+        lifecycleScope.launch {
+            if (k.isNotEmpty()) withContext(Dispatchers.IO) { Providers.setKey(p, k) }
+            updateKeyState()
+            if (announce) {
+                Ui.setLabel(status, str(R.string.saved))
+                Ui.announce(status, str(R.string.saved))
+            }
+            then?.invoke()
         }
-        return true
     }
 
     private fun test() {
-        if (!save(false)) return
-        if (Providers.url(p).isEmpty()) {
-            Ui.setLabel(status, str(R.string.err_no_address))
-            Ui.announce(status, str(R.string.err_no_address))
-            return
-        }
-        Ui.setLabel(status, str(R.string.testing))
-        Ui.announce(status, str(R.string.testing))
-        Generator.testProvider(p) { list, err ->
-            val msg = if (list != null) {
-                resources.getQuantityString(R.plurals.test_ok, list.size, list.size)
-            } else str(R.string.test_failed, Errors.message(err!!))
-            Ui.setLabel(status, msg)
-            Ui.announce(status, msg)
+        save(false) {
+            if (Providers.url(p).isEmpty()) {
+                Ui.setLabel(status, str(R.string.err_no_address))
+                Ui.announce(status, str(R.string.err_no_address))
+                return@save
+            }
+            Ui.setLabel(status, str(R.string.testing))
+            Ui.announce(status, str(R.string.testing))
+            Generator.testProvider(p) { list, err ->
+                val msg = if (list != null) {
+                    resources.getQuantityString(R.plurals.test_ok, list.size, list.size)
+                } else str(R.string.test_failed, Errors.message(err!!))
+                Ui.setLabel(status, msg)
+                Ui.announce(status, msg)
+            }
         }
     }
 
@@ -159,8 +165,9 @@ class ProviderActivity : BaseActivity() {
             if (u.isEmpty() || u.startsWith("http")) Providers.setUrl(p, u.trimEnd('/'))
             val k = key.text.toString().trim()
             if (k.isNotEmpty()) {
-                Providers.setKey(p, k)
                 key.text?.clear()
+                val target = p
+                Generator.io { Providers.setKey(target, k) }
             }
         }
     }

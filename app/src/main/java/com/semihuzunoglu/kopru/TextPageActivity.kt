@@ -3,18 +3,24 @@ package com.semihuzunoglu.kopru
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.LinearLayout
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * About and Privacy pages. The text is split into headings, paragraphs and list items,
- * each its own item, so a screen reader never reads the whole page as one block.
+ * About and Privacy pages. The text is split into headings, paragraphs and list items, each its
+ * own row, so a screen reader never reads the whole page as one block. The text is read and
+ * prepared in the background; only the visible rows are drawn.
  */
 class TextPageActivity : BaseActivity() {
     companion object {
         private const val EXTRA_PAGE = "page"
 
+        fun intent(c: Context, page: String): Intent = Intent(c, TextPageActivity::class.java).putExtra(EXTRA_PAGE, page)
+
         fun open(c: Context, page: String) {
-            c.startActivity(Intent(c, TextPageActivity::class.java).putExtra(EXTRA_PAGE, page))
+            c.startActivity(intent(c, page))
         }
 
         fun load(c: Context, base: String): String {
@@ -23,24 +29,6 @@ class TextPageActivity : BaseActivity() {
                 c.assets.open("$base.$lang.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
             } catch (e: Exception) {
                 ""
-            }
-        }
-
-        /** Adds one piece of page text: "## " is a heading, "- " a list item, anything else a paragraph. */
-        fun addBlock(c: Context, into: LinearLayout, block: String) {
-            val b = block.trim()
-            if (b.isEmpty()) return
-            when {
-                b.startsWith("## ") -> into.addView(Ui.heading(c, b.removePrefix("## ").trim(), 2))
-                b.startsWith("### ") -> into.addView(Ui.heading(c, b.removePrefix("### ").trim(), 3))
-                b.lines().all { it.trim().startsWith("- ") } -> b.lines().forEach { line ->
-                    val t = line.trim().removePrefix("- ").trim()
-                    into.addView(Ui.text(c, "•  $t").apply {
-                        contentDescription = Text.span(t, c = c)
-                        setPadding(c.dp(16), c.dp(3), c.dp(4), c.dp(3))
-                    })
-                }
-                else -> into.addView(Ui.text(c, b.lines().joinToString(" ") { it.trim() }))
             }
         }
 
@@ -69,19 +57,36 @@ class TextPageActivity : BaseActivity() {
             flush()
             return out
         }
+
+        /** Turns one block into rows. [prefix] keeps row keys unique across sections. */
+        fun rows(c: Context, prefix: String, index: Int, block: String): List<Row> {
+            val b = block.trim()
+            val key = "$prefix:$index"
+            return when {
+                b.startsWith("# ") -> listOf(Row.heading(key, Text.span(b.removePrefix("# ").trim(), c = c), 1))
+                b.startsWith("## ") -> listOf(Row.heading(key, Text.span(b.removePrefix("## ").trim(), c = c), 2))
+                b.startsWith("### ") -> listOf(Row.heading(key, Text.span(b.removePrefix("### ").trim(), c = c), 3))
+                b.lines().all { it.trim().startsWith("- ") } -> b.lines().mapIndexed { i, line ->
+                    val t = line.trim().removePrefix("- ").trim()
+                    Row.bullet("$key:$i", Text.span("•  $t", c = c), Text.span(t, c = c))
+                }
+                else -> listOf(Row.text(key, Text.span(b.lines().joinToString(" ") { it.trim() }, c = c)))
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val page = intent.getStringExtra(EXTRA_PAGE) ?: "about"
-        val titleId = if (page == "privacy") R.string.privacy else R.string.about
-        screenTitle(titleId)
-        val body = scrollPage().second
-        val text = load(this, page)
-        val parts = blocks(text)
-        parts.forEachIndexed { i, b ->
-            if (i == 0 && b.startsWith("# ")) body.addView(Ui.heading(this, b.removePrefix("# ").trim(), 1))
-            else addBlock(this, body, b)
+        screenTitle(if (page == "privacy") R.string.privacy else R.string.about)
+        val adapter = rowsPage()
+        lifecycleScope.launch {
+            val rows = withContext(Dispatchers.Default) {
+                val list = mutableListOf<Row>()
+                blocks(load(this@TextPageActivity, page)).forEachIndexed { i, b -> list.addAll(rows(this@TextPageActivity, page, i, b)) }
+                list
+            }
+            adapter.submitList(rows)
         }
     }
 }

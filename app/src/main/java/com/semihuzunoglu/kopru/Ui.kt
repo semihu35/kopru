@@ -50,7 +50,18 @@ object Ui {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
+    /**
+     * Cheaper text layout: no hyphenation and simple line breaking. Hyphenation and the
+     * "high quality" break strategy are the slowest parts of laying out long text on older phones.
+     */
+    fun light(t: TextView) {
+        t.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
+        t.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+        t.includeFontPadding = true
+    }
+
     fun text(c: Context, cs: CharSequence, sizeSp: Float = 16f, auto: Boolean = false): TextView = TextView(c).apply {
+        light(this)
         text = if (auto) Text.spanAuto(cs) else Text.span(cs, c = c)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * textScale())
         setTextIsSelectable(false)
@@ -66,6 +77,7 @@ object Ui {
         }
 
     fun button(c: Context, cs: CharSequence, onClick: (View) -> Unit): MaterialButton = MaterialButton(c).apply {
+        light(this)
         text = Text.span(cs, c = c)
         isAllCaps = false
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * textScale())
@@ -78,6 +90,7 @@ object Ui {
 
     fun smallButton(c: Context, cs: CharSequence, onClick: (View) -> Unit): MaterialButton =
         MaterialButton(c, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            light(this)
             text = Text.span(cs, c = c)
             isAllCaps = false
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * textScale())
@@ -94,6 +107,7 @@ object Ui {
 
     /** A multi-line box that keeps keyboard voice typing working. */
     fun input(c: Context, hint: CharSequence, multiLine: Boolean = true): EditText = EditText(c).apply {
+        light(this)
         inputType = if (multiLine) {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 InputType.TYPE_TEXT_FLAG_AUTO_CORRECT

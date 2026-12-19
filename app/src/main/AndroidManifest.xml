@@ -57,10 +57,10 @@
         </activity>
 
         <activity android:name=".LanguageActivity" android:exported="false" />
-        <activity android:name=".MainActivity" android:exported="false" android:launchMode="singleTop" />
         <activity
             android:name=".ChatActivity"
             android:exported="false"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|navigation"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
@@ -71,6 +71,7 @@
         <activity android:name=".TextPageActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".ProfilesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".BackupActivity" android:exported="false" />
 
         <service
             android:name=".ReplyService"

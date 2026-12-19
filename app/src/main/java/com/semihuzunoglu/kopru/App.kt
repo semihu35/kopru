@@ -9,6 +9,16 @@ class App : Application() {
         instance = this
         Prefs.init(this)
         applyTheme()
+        ChatStore.preload()
+        if (BuildConfig.DEBUG) {
+            // Reports any disk or network use on the main thread in debug builds.
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build()
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder().detectLeakedClosableObjects().detectActivityLeaks().penaltyLog().build()
+            )
+        }
     }
 
     companion object {

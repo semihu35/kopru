@@ -30,7 +30,7 @@ data class ModelInfo(
 
 object Providers {
     val builtIn = listOf(
-        ProviderDef("evren", "EVREN", ApiKind.OPENAI, ""),
+        ProviderDef("evren", "EVREN", ApiKind.OPENAI, "https://evren-llmapi.ssyz.org.tr/v1"),
         ProviderDef("openrouter", "OpenRouter", ApiKind.OPENAI, "https://openrouter.ai/api/v1", webSearch = true),
         ProviderDef("anthropic", "Claude (Anthropic)", ApiKind.ANTHROPIC, "https://api.anthropic.com/v1", webSearch = true),
         ProviderDef("gemini", "Gemini (Google)", ApiKind.GEMINI, "https://generativelanguage.googleapis.com/v1beta", webSearch = true),
@@ -50,12 +50,24 @@ object Providers {
 
     fun get(id: String): ProviderDef? = all().firstOrNull { it.id == id }
 
+    // In-memory copies, so screens never parse the same JSON again and again.
+    @Volatile private var customCache: List<ProviderDef>? = null
+    private val modelCache = java.util.concurrent.ConcurrentHashMap<String, List<ModelInfo>>()
+    private val modelIndex = java.util.concurrent.ConcurrentHashMap<String, Map<String, ModelInfo>>()
+
+    private fun invalidate() {
+        customCache = null
+    }
+
     fun customs(): List<ProviderDef> {
+        customCache?.let { return it }
         val arr = try { JSONArray(sp.getString("customs", "[]")) } catch (e: Exception) { JSONArray() }
-        return (0 until arr.length()).map {
+        val list = (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
             ProviderDef(o.getString("id"), o.optString("name"), ApiKind.OPENAI, "", custom = true, keyRequired = false)
         }
+        customCache = list
+        return list
     }
 
     fun addCustom(name: String): ProviderDef {
@@ -63,6 +75,7 @@ object Providers {
         val arr = try { JSONArray(sp.getString("customs", "[]")) } catch (e: Exception) { JSONArray() }
         arr.put(JSONObject().put("id", id).put("name", name))
         sp.edit().putString("customs", arr.toString()).apply()
+        invalidate()
         return get(id)!!
     }
 
@@ -70,6 +83,7 @@ object Providers {
         val arr = try { JSONArray(sp.getString("customs", "[]")) } catch (e: Exception) { JSONArray() }
         for (i in 0 until arr.length()) if (arr.getJSONObject(i).getString("id") == id) arr.getJSONObject(i).put("name", name)
         sp.edit().putString("customs", arr.toString()).apply()
+        invalidate()
     }
 
     fun removeCustom(id: String) {
@@ -77,9 +91,11 @@ object Providers {
         val out = JSONArray()
         for (i in 0 until arr.length()) if (arr.getJSONObject(i).getString("id") != id) out.put(arr.getJSONObject(i))
         sp.edit().putString("customs", out.toString()).remove("url_$id").remove("key_$id").remove("models_$id").apply()
+        invalidate()
+        modelCache.remove(id); modelIndex.remove(id)
     }
 
-    fun url(p: ProviderDef): String = (sp.getString("url_${p.id}", null) ?: p.defaultUrl).trim().trimEnd('/')
+    fun url(p: ProviderDef): String = (sp.getString("url_${p.id}", null)?.takeIf { it.isNotBlank() } ?: p.defaultUrl).trim().trimEnd('/')
 
     fun setUrl(p: ProviderDef, url: String) {
         sp.edit().putString("url_${p.id}", url.trim()).apply()
@@ -100,6 +116,13 @@ object Providers {
     fun readyList() = all().filter { ready(it) }
 
     fun models(p: ProviderDef): List<ModelInfo> {
+        modelCache[p.id]?.let { return it }
+        val list = readModels(p)
+        modelCache[p.id] = list
+        return list
+    }
+
+    private fun readModels(p: ProviderDef): List<ModelInfo> {
         val arr = try { JSONArray(sp.getString("models_${p.id}", "[]")) } catch (e: Exception) { JSONArray() }
         return (0 until arr.length()).map {
             val o = arr.getJSONObject(it)
@@ -120,15 +143,21 @@ object Providers {
             arr.put(o)
         }
         sp.edit().putString("models_${p.id}", arr.toString()).apply()
+        modelCache[p.id] = list
+        modelIndex.remove(p.id)
     }
 
-    fun modelInfo(ref: ModelRef): ModelInfo? = get(ref.provider)?.let { p -> models(p).firstOrNull { it.id == ref.model } }
+    fun modelInfo(ref: ModelRef): ModelInfo? {
+        val p = get(ref.provider) ?: return null
+        val idx = modelIndex[p.id] ?: models(p).associateBy { it.id }.also { modelIndex[p.id] = it }
+        return idx[ref.model]
+    }
 
     /** Readable label such as "OpenRouter, deepseek/deepseek-r1:free". */
     fun label(ref: ModelRef?): String {
         if (ref == null) return ""
         val p = get(ref.provider) ?: return ref.model
-        val m = models(p).firstOrNull { it.id == ref.model }
+        val m = modelInfo(ref)
         val name = if (m != null && m.name.isNotBlank()) m.name else ref.model
         return "${p.name}, $name"
     }
@@ -174,6 +203,7 @@ object Providers {
         o.optJSONArray("customs")?.let { e.putString("customs", it.toString()) }
         o.optJSONObject("urls")?.let { u -> u.keys().forEach { id -> e.putString("url_$id", u.getString(id)) } }
         e.apply()
+        invalidate()
         // Backups made by version 1.0 kept only the keys encrypted.
         if (o.has("keys") && !password.isNullOrEmpty()) {
             val plain = Crypto.decryptWithPassword(o.getString("keys"), password) ?: return false

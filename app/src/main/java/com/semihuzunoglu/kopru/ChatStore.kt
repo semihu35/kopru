@@ -126,6 +126,7 @@ object ChatStore {
 
     @Synchronized
     fun all(): List<Chat> {
+        // The first call reads every file; later calls only sort the copy in memory.
         if (cache == null) {
             cache = dir.listFiles { f -> f.name.endsWith(".json") }?.mapNotNull {
                 try { Chat.from(JSONObject(it.readText())) } catch (e: Exception) { null }
@@ -136,28 +137,72 @@ object ChatStore {
 
     fun get(id: String): Chat? = all().firstOrNull { it.id == id }
 
-    @Synchronized
+    /** Writes happen one at a time on a background thread, so the screen never waits for the disk. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Loads all chats in the background when the app starts. */
+    fun preload() {
+        writer.execute { all() }
+    }
+
     fun save(c: Chat) {
-        all()
-        if (cache!!.none { it.id == c.id }) cache!!.add(c)
+        synchronized(this) {
+            all()
+            if (cache!!.none { it.id == c.id }) cache!!.add(c)
+        }
+        writer.execute { write(c) }
+    }
+
+    /** For code that already runs in the background and needs the file written before going on. */
+    fun saveNow(c: Chat) {
+        synchronized(this) {
+            all()
+            if (cache!!.none { it.id == c.id }) cache!!.add(c)
+        }
+        write(c)
+    }
+
+    private fun write(c: Chat) {
+        // The screen may add a message while the file is being prepared; then the copy is simply taken again.
+        var json: String? = null
+        for (attempt in 0 until 3) {
+            try {
+                json = synchronized(c) { c.toJson().toString() }
+                break
+            } catch (e: ConcurrentModificationException) {
+                Thread.sleep(20)
+            } catch (e: Exception) {
+                return
+            }
+        }
+        if (json == null) return
         val f = File(dir, c.id + ".json")
         val tmp = File(dir, c.id + ".tmp")
-        tmp.writeText(c.toJson().toString())
-        tmp.renameTo(f)
+        try {
+            tmp.writeText(json)
+            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        } catch (e: Exception) { }
     }
 
-    @Synchronized
     fun delete(c: Chat) {
-        all()
-        cache!!.removeAll { it.id == c.id }
-        File(dir, c.id + ".json").delete()
-        c.messages.flatMap { it.files }.forEach { it.file().delete() }
+        synchronized(this) {
+            all()
+            cache!!.removeAll { it.id == c.id }
+        }
+        val files = c.messages.flatMap { it.files }.map { it.file() }
+        writer.execute {
+            File(dir, c.id + ".json").delete()
+            files.forEach { it.delete() }
+        }
     }
 
-    @Synchronized
     fun deleteAll() {
-        all().toList().forEach { delete(it) }
-        attachDir.listFiles()?.forEach { it.delete() }
+        val list = all().toList()
+        synchronized(this) { cache!!.clear() }
+        writer.execute {
+            list.forEach { File(dir, it.id + ".json").delete() }
+            attachDir.listFiles()?.forEach { it.delete() }
+        }
     }
 
     fun search(q: String): List<Chat> {
@@ -168,9 +213,11 @@ object ChatStore {
         }
     }
 
-    @Synchronized
     fun replaceAll(list: List<Chat>) {
-        all()
-        list.forEach { save(it) }
+        synchronized(this) {
+            all()
+            list.forEach { n -> cache!!.removeAll { it.id == n.id }; cache!!.add(n) }
+        }
+        list.forEach { c -> writer.execute { write(c) } }
     }
 }
