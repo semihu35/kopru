@@ -200,7 +200,7 @@ Bu mesajı sil, yalnızca o mesajı sohbetten çıkarır. Sonraki mesajlar yerin
 Buradan yeni sohbet aç, sohbetin o mesaja kadarki kısmını yeni bir sohbete kopyalar. Eski sohbet olduğu gibi kalır. Bir konuda farklı bir yöne gitmek istediğinizde işe yarar. Yeni sohbetin adının sonunda dal yazar.
 Yanıt yazılırken silme, dallandırma ve düzenleme seçenekleri görünmez; yanıt bitince geri gelir.
 ## Hata veren yanıtlar
-Hata veren yanıtın yerinde hatanın açıklaması yazar. Altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur.
+Hata veren yanıtın yerinde hatanın açıklaması yazar. Altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur. Yeniden dene yalnızca sohbetin en sonundaki yanıtta çalışır.
 ## Kaydetmek
 Kaydetme işlemlerinde telefonun kendi kaydetme ekranı açılır ve dosyanın nereye kaydedileceğini siz seçersiniz. Kod kaydederken dosya diline uygun uzantıyla iner; Kotlin kodu .kt, Python kodu .py olur. Dosya adını kaydetme ekranında değiştirebilirsiniz.
 

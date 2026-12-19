@@ -1313,10 +1313,14 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             val m = it.msg!!
             box.addView(makeText(it.text, 16f))
             box.addV(makeButton("Yeniden dene") {
-                if (Generator.runningChat == null && chat.messages.lastOrNull() === m) {
-                    chat.messages.remove(m)
-                    ChatStore.save(chat)
-                    startReply()
+                when {
+                    Generator.runningChat != null -> input.announce("Bir yanıt hâlâ yazılıyor. Bitmesini bekleyin.")
+                    chat.messages.lastOrNull() !== m -> input.announce("Yalnızca sohbetteki son yanıt yeniden denenebilir.")
+                    else -> {
+                        chat.messages.remove(m)
+                        ChatStore.save(chat)
+                        startReply()
+                    }
                 }
             }, 6)
             if (m.errorDetail.isNotBlank()) box.addV(makeButton("Teknik ayrıntı") {
