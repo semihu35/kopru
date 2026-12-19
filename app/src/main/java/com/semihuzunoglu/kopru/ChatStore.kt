@@ -38,6 +38,12 @@ class Message(
     var state: String = "ok",
     var errorDetail: String = "",
     val time: Long = System.currentTimeMillis(),
+    var inTokens: Int = 0,
+    var outTokens: Int = 0,
+    /** Dollars; -1 when unknown. */
+    var cost: Double = -1.0,
+    /** True when the token counts are our own estimate, not the service's. */
+    var estimated: Boolean = false,
 ) {
     val isUser get() = role == "user"
 
@@ -45,6 +51,15 @@ class Message(
         put("id", id); put("role", role); put("text", text); put("thinking", thinking)
         put("model", model?.encode() ?: ""); put("state", state); put("error", errorDetail); put("time", time)
         put("files", JSONArray(files.map { it.toJson() }))
+        put("in", inTokens); put("out", outTokens); put("cost", cost); put("est", estimated)
+    }
+
+    fun copyFull(): Message = from(toJson()).let { m ->
+        Message(
+            role = m.role, text = m.text, files = m.files, thinking = m.thinking, model = m.model, state = m.state,
+            errorDetail = m.errorDetail, time = m.time, inTokens = m.inTokens, outTokens = m.outTokens,
+            cost = m.cost, estimated = m.estimated
+        )
     }
 
     companion object {
@@ -54,7 +69,8 @@ class Message(
                 o.optString("id"), o.optString("role"), o.optString("text"),
                 (0 until fa.length()).map { Attachment.from(fa.getJSONObject(it)) }.toMutableList(),
                 o.optString("thinking"), ModelRef.parse(o.optString("model")), o.optString("state", "ok"),
-                o.optString("error"), o.optLong("time")
+                o.optString("error"), o.optLong("time"), o.optInt("in"), o.optInt("out"),
+                o.optDouble("cost", -1.0), o.optBoolean("est")
             )
         }
     }
@@ -70,11 +86,21 @@ class Chat(
     var webSearch: Boolean = false,
     var contextWarned: Boolean = false,
     val messages: MutableList<Message> = mutableListOf(),
+    /** Instruction profile id; null means the default profile, "" means none. */
+    var profile: String? = null,
 ) {
+    fun instructions(): String? = Prefs.profile(profile ?: Prefs.defaultProfile)?.text?.trim()?.ifEmpty { null }
+
+    fun totalIn() = messages.sumOf { it.inTokens }
+    fun totalOut() = messages.sumOf { it.outTokens }
+    fun totalCost(): Double = messages.filter { it.cost >= 0 }.sumOf { it.cost }
+    fun costKnown() = messages.any { it.cost >= 0 }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("title", title); put("created", created); put("updated", updated)
         put("pinned", pinned); put("model", model?.encode() ?: ""); put("web", webSearch)
         put("warned", contextWarned)
+        if (profile != null) put("profile", profile)
         put("messages", JSONArray(messages.map { it.toJson() }))
     }
 
@@ -85,7 +111,8 @@ class Chat(
                 o.optString("id"), o.optString("title"), o.optLong("created"), o.optLong("updated"),
                 o.optBoolean("pinned"), ModelRef.parse(o.optString("model")), o.optBoolean("web"),
                 o.optBoolean("warned"),
-                (0 until ma.length()).map { Message.from(ma.getJSONObject(it)) }.toMutableList()
+                (0 until ma.length()).map { Message.from(ma.getJSONObject(it)) }.toMutableList(),
+                if (o.has("profile")) o.optString("profile") else null
             )
         }
     }

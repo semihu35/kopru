@@ -115,18 +115,44 @@ object Attachments {
         return Attachment(name, "text", f.path, "text/plain", f.length())
     }
 
+    private val skipDirs = setOf(
+        "__MACOSX", ".git", "node_modules", "build", ".gradle", ".idea", "__pycache__", ".venv", "venv",
+        ".next", ".nuxt", "target", ".dart_tool", "Pods", ".svn", ".hg", "bin", "obj"
+    )
+
+    private val binaryExt = setOf(
+        "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "heic", "mp3", "wav", "ogg", "flac", "m4a", "mp4", "mkv",
+        "avi", "mov", "webm", "exe", "dll", "so", "dylib", "class", "jar", "aar", "apk", "aab", "dex", "o", "a", "lib",
+        "bin", "dat", "db", "sqlite", "zip", "rar", "7z", "gz", "tar", "bz2", "xz", "pdf", "ttf", "otf", "woff", "woff2",
+        "keystore", "jks", "p12", "pyc", "psd", "ai", "iso", "img"
+    )
+
+    /** Limits against archives built to fill the phone's memory when opened. */
+    private const val MAX_ENTRIES = 5000
+    private const val MAX_TOTAL = 200L * 1024 * 1024
+
     private fun zip(input: InputStream): AttachResult {
         val added = mutableListOf<Attachment>()
         val skipped = mutableListOf<String>()
+        var entries = 0
+        var total = 0L
         ZipInputStream(input).use { z ->
             var entry: ZipEntry? = z.nextEntry
             while (entry != null) {
                 val n = entry.name
-                val skipDir = n.startsWith("__MACOSX") || n.contains("/.git/") || n.startsWith(".git/") ||
-                    n.contains("/node_modules/") || n.contains("/build/") || n.contains("/.gradle/") || n.contains("/.idea/")
-                if (!entry.isDirectory && !skipDir) {
+                entries++
+                if (entries > MAX_ENTRIES || total > MAX_TOTAL || n.contains("../")) {
+                    skipped.add(Strings.get(R.string.zip_stopped))
+                    break
+                }
+                val dirs = n.split('/').dropLast(1)
+                val skipDir = dirs.any { it in skipDirs }
+                if (!entry.isDirectory && !skipDir && ext(n) in binaryExt) {
+                    skipped.add(n)
+                } else if (!entry.isDirectory && !skipDir) {
                     val e = ext(n)
                     val bytes = readLimited(z, MAX_TEXT_FILE)
+                    total += bytes?.size?.toLong() ?: MAX_TEXT_FILE
                     when {
                         bytes == null -> skipped.add(n)
                         e in textExt || n.substringAfterLast('/').lowercase() in setOf("dockerfile", "makefile", "readme", "license") || looksLikeText(bytes) ->

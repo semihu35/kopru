@@ -20,7 +20,17 @@ object Generator {
         fun onNotSent(chatId: String, names: List<String>) {}
         /** The chat is close to the model's limit. */
         fun onContextNearlyFull(chatId: String) {}
+        /** A short notice to be spoken, e.g. about high usage. */
+        fun onNotice(chatId: String, text: String) {}
+        /**
+         * The next model costs money while the current one is free. Return true when a question
+         * was shown; [answer] must then be called exactly once.
+         */
+        fun onConfirmPaid(chatId: String, from: ModelRef, to: ModelRef, answer: (Boolean) -> Unit): Boolean = false
     }
+
+    /** The chat that is on screen right now, so no notification is shown for it. */
+    @Volatile var visibleChat: String? = null
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val main = Handler(Looper.getMainLooper())
@@ -70,6 +80,7 @@ object Generator {
         runningReply = reply
         chat.updated = System.currentTimeMillis()
         Feedback.startWriting()
+        ReplyService.begin(App.instance)
         scope.launch {
             try {
                 if (models.isEmpty()) throw ApiException(ErrKind.NO_ADDRESS, -1, "no model")
@@ -83,6 +94,7 @@ object Generator {
                     } catch (e: ApiException) {
                         val next = models.getOrNull(index + 1)
                         if (e.kind == ErrKind.CANCELED || !e.canFallback || next == null || reply.text.isNotEmpty()) throw e
+                        if (Prefs.askBeforePaid && Providers.isFree(ref) && Providers.isPaid(next) && !confirmPaid(chat.id, ref, next)) throw e
                         reply.thinking = ""
                         val msg = Strings.get(R.string.switching_model, Errors.short(e.kind), Providers.label(next))
                         ui { it.onSwitch(chat.id, msg) }
@@ -112,6 +124,24 @@ object Generator {
         }
     }
 
+    /** Waits for the user's answer; no answer within two minutes counts as no. */
+    private fun confirmPaid(chatId: String, from: ModelRef, to: ModelRef): Boolean {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var result = false
+        var asked = false
+        val ready = java.util.concurrent.CountDownLatch(1)
+        main.post {
+            for (l in listeners.toList()) {
+                if (l.onConfirmPaid(chatId, from, to) { ok -> result = ok; latch.countDown() }) { asked = true; break }
+            }
+            ready.countDown()
+        }
+        ready.await()
+        if (!asked) return false
+        latch.await(120, java.util.concurrent.TimeUnit.SECONDS)
+        return result
+    }
+
     private fun finish(chat: Chat, reply: Message) {
         Feedback.stopWriting()
         if (reply.state == "stopped" && reply.text.isEmpty() && reply.thinking.isEmpty()) {
@@ -129,10 +159,16 @@ object Generator {
                 nearlyFull = true
             }
         }
+        val highUsage = reply.inTokens >= 100_000
         main.post {
             runningChat = null
             runningReply = null
             holder = null
+            ReplyService.end(App.instance, chat, reply)
+            if (highUsage) {
+                val t = Strings.get(R.string.high_usage, reply.inTokens)
+                listeners.toList().forEach { it.onNotice(chat.id, t) }
+            }
             val shown = chat.messages.contains(reply)
             listeners.toList().forEach {
                 it.onFinished(chat.id, if (shown) reply else null)
@@ -143,7 +179,7 @@ object Generator {
     }
 
     private fun estimate(chat: Chat): Int =
-        Text.tokens(Prefs.instructions) + chat.messages.sumOf { m ->
+        Text.tokens(chat.instructions() ?: "") + chat.messages.sumOf { m ->
             Text.tokens(m.text) + m.files.filter { it.kind == "text" && it.sent }.sumOf { (it.size / 3.2).toInt() } +
                 m.files.count { it.kind != "text" } * 1500
         }
@@ -151,6 +187,11 @@ object Generator {
     private fun run(chat: Chat, ref: ModelRef, reply: Message, h: CallHolder) {
         val p = Providers.get(ref.provider) ?: throw ApiException(ErrKind.NO_ADDRESS)
         val req = buildRequest(chat, ref, p, reply)
+        reply.inTokens = 0
+        reply.outTokens = 0
+        reply.cost = -1.0
+        var reported = false
+        var reportedCost: Double? = null
         var lastUi = 0L
         Api.stream(p, ref.model, req, object : StreamSink {
             override fun onText(t: String) {
@@ -171,7 +212,23 @@ object Generator {
                     ui { it.onProgress(chat.id) }
                 }
             }
+
+            override fun onUsage(input: Int, output: Int, cost: Double?) {
+                if (input > 0) reply.inTokens = input
+                if (output > 0) reply.outTokens = output
+                if (cost != null) reportedCost = cost
+                reported = true
+            }
         }, h)
+        if (!reported || reply.inTokens == 0) {
+            reply.inTokens = Text.tokens(req.system ?: "") + req.messages.sumOf { Text.tokens(it.text) + it.images.size * 1500 }
+            reply.estimated = true
+        } else reply.estimated = false
+        if (reply.outTokens == 0) reply.outTokens = Text.tokens(reply.text) + Text.tokens(reply.thinking)
+        val info = Providers.modelInfo(ref)
+        reply.cost = reportedCost ?: if (info != null && info.priceIn >= 0 && info.priceOut >= 0) {
+            reply.inTokens * info.priceIn + reply.outTokens * info.priceOut
+        } else if (Providers.isFree(ref)) 0.0 else -1.0
         if (reply.text.isEmpty() && !h.canceled) {
             throw ApiException(ErrKind.BUSY, 0, "empty reply")
         }
@@ -182,7 +239,8 @@ object Generator {
         val history = chat.messages.filter { it !== exclude && it.state != "error" && (it.text.isNotEmpty() || it.files.isNotEmpty()) }
         val newestUser = history.lastOrNull { it.isUser }
         val budget = (contextOf(ref) * 0.9).toInt() - OUTPUT_RESERVE
-        var used = Text.tokens(Prefs.instructions)
+        val system = chat.instructions()
+        var used = Text.tokens(system ?: "")
         history.forEach { m ->
             used += Text.tokens(m.text) + 50
             if (m !== newestUser) used += m.files.filter { it.kind == "text" && it.sent }.sumOf { (it.size / 3.2).toInt() }
@@ -216,7 +274,12 @@ object Generator {
             } else msgs.add(ReqMsg(role, sb.toString(), images, pdfs))
         }
         while (msgs.isNotEmpty() && msgs.first().role != "user") msgs.removeAt(0)
-        return ChatRequest(Prefs.instructions.trim().ifEmpty { null }, msgs, chat.webSearch && p.webSearch)
+        return ChatRequest(
+            system, msgs, chat.webSearch && p.webSearch,
+            Prefs.temperature.replace(',', '.').toDoubleOrNull()?.coerceIn(0.0, 2.0),
+            Prefs.maxTokens.toIntOrNull()?.takeIf { it > 0 },
+            Prefs.reasoning
+        )
     }
 
     /** Asks the chat's model for a summary, then opens a new chat that starts from it. */
@@ -238,9 +301,9 @@ object Generator {
                         val l = msgs.removeAt(msgs.size - 1)
                         msgs.add(ReqMsg("user", l.text + "\n\n" + ask.text, l.images, l.pdfs))
                     } else msgs.add(ask)
-                    val text = Api.complete(p, ref.model, ChatRequest(base.system, msgs, false))
+                    val text = Api.complete(p, ref.model, ChatRequest(base.system, msgs, false, base.temperature, null, ""))
                     if (text.isBlank()) throw ApiException(ErrKind.BUSY)
-                    val n = Chat(title = Strings.get(R.string.summary_chat_title, chat.title), model = chat.model, webSearch = chat.webSearch)
+                    val n = Chat(title = Strings.get(R.string.summary_chat_title, chat.title), model = chat.model, webSearch = chat.webSearch, profile = chat.profile)
                     n.messages.add(Message(role = "user", text = Strings.get(R.string.summary_intro) + "\n\n" + text.trim(), state = "summary"))
                     ChatStore.save(n)
                     main.post { done(n, null) }

@@ -15,7 +15,7 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
-enum class ErrKind { NO_INTERNET, NO_ADDRESS, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, TIMEOUT, BLOCKED, CANCELED, UNKNOWN }
+enum class ErrKind { NO_INTERNET, NO_ADDRESS, INSECURE, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, TIMEOUT, BLOCKED, CANCELED, UNKNOWN }
 
 class ApiException(val kind: ErrKind, val code: Int = 0, val raw: String = "") : Exception(raw) {
     /** Errors where trying another model makes sense. */
@@ -26,12 +26,22 @@ class Img(val mime: String, val base64: String)
 
 class ReqMsg(val role: String, val text: String, val images: List<Img> = emptyList(), val pdfs: List<String> = emptyList())
 
-class ChatRequest(val system: String?, val messages: List<ReqMsg>, val webSearch: Boolean)
+class ChatRequest(
+    val system: String?,
+    val messages: List<ReqMsg>,
+    val webSearch: Boolean,
+    val temperature: Double? = null,
+    val maxTokens: Int? = null,
+    /** "", "low", "medium", "high" */
+    val reasoning: String = "",
+)
 
 /** Receives a reply piece by piece. */
 interface StreamSink {
     fun onText(t: String)
     fun onThinking(t: String)
+    /** Token counts reported by the service; cost in dollars when the service reports it. */
+    fun onUsage(input: Int, output: Int, cost: Double?) {}
 }
 
 /** One running request. Calling [cancel] stops the network call at once. */
@@ -74,7 +84,10 @@ object Api {
                         m.optJSONObject("capabilities")?.has("vision") == true -> m.getJSONObject("capabilities").optBoolean("vision")
                         else -> null
                     }
-                    ModelInfo(id, m.optString("name").ifEmpty { id }, ctx, vis)
+                    val pr = m.optJSONObject("pricing")
+                    val pin = pr?.optString("prompt")?.toDoubleOrNull() ?: -1.0
+                    val pout = pr?.optString("completion")?.toDoubleOrNull() ?: -1.0
+                    ModelInfo(id, m.optString("name").ifEmpty { id }, ctx, vis, pin, pout)
                 }.filter { usableModel(it.id) }
             }
             ApiKind.ANTHROPIC -> {
@@ -128,8 +141,22 @@ object Api {
     }
 
     private fun safeUrl(url: String): String {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) throw ApiException(ErrKind.NO_ADDRESS)
-        return url
+        if (url.startsWith("https://")) return url
+        if (url.startsWith("http://")) {
+            if (isLocal(url)) return url
+            throw ApiException(ErrKind.INSECURE)
+        }
+        throw ApiException(ErrKind.NO_ADDRESS)
+    }
+
+    /** Plain http is only allowed inside a home or office network, e.g. for Ollama or LM Studio. */
+    fun isLocal(url: String): Boolean {
+        val host = try { java.net.URI(url).host?.lowercase() ?: return false } catch (e: Exception) { return false }
+        if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".home.arpa")) return true
+        val p = host.split(".").mapNotNull { it.toIntOrNull() }
+        if (p.size != 4) return false
+        return p[0] == 10 || p[0] == 127 || (p[0] == 192 && p[1] == 168) || (p[0] == 172 && p[1] in 16..31) ||
+            (p[0] == 169 && p[1] == 254) || (p[0] == 100 && p[1] in 64..127)
     }
 
     private fun execute(req: Request, holder: CallHolder?): Response {
@@ -260,11 +287,27 @@ object Api {
         }
         val body = JSONObject().put("model", model).put("messages", msgs).put("stream", true)
         if (p.id == "openrouter" && r.webSearch) body.put("plugins", JSONArray().put(JSONObject().put("id", "web")))
+        if (p.id in setOf("openai", "openrouter", "deepseek", "groq", "xai")) {
+            body.put("stream_options", JSONObject().put("include_usage", true))
+        }
+        if (p.id == "openrouter") body.put("usage", JSONObject().put("include", true))
+        r.temperature?.let { body.put("temperature", it) }
+        r.maxTokens?.let { body.put(if (p.id == "openai") "max_completion_tokens" else "max_tokens", it) }
+        if (r.reasoning.isNotEmpty()) {
+            when (p.id) {
+                "openrouter" -> body.put("reasoning", JSONObject().put("effort", r.reasoning))
+                "openai", "xai", "groq", "cerebras" -> body.put("reasoning_effort", r.reasoning)
+            }
+        }
         val resp = post("$base/chat/completions", openAiHeaders(p, key), body, holder)
         readEvents(resp, holder) { data ->
             if (data == "[DONE]") return@readEvents false
             val o = try { JSONObject(data) } catch (e: Exception) { return@readEvents true }
             o.optJSONObject("error")?.let { throw httpError(it.optInt("code", 500), o.toString()) }
+            o.optJSONObject("usage")?.let { u ->
+                val cost = if (u.has("cost")) u.optDouble("cost") else null
+                sink.onUsage(u.optInt("prompt_tokens"), u.optInt("completion_tokens"), cost)
+            }
             val ch = o.optJSONArray("choices")?.optJSONObject(0) ?: return@readEvents true
             val d = ch.optJSONObject("delta") ?: ch.optJSONObject("message") ?: return@readEvents true
             val think = d.optString("reasoning_content").ifEmpty { d.optString("reasoning") }
@@ -296,20 +339,29 @@ object Api {
             if (m.text.isNotEmpty() || parts.length() == 0) parts.put(JSONObject().put("type", "text").put("text", m.text.ifEmpty { " " }))
             msgs.put(JSONObject().put("role", m.role).put("content", parts))
         }
-        val body = JSONObject().put("model", model).put("max_tokens", maxTokens).put("messages", msgs).put("stream", true)
+        val budget = when (r.reasoning) { "low" -> 2048; "medium" -> 8000; "high" -> 16000; else -> 0 }
+        val limit = maxOf(r.maxTokens ?: maxTokens, if (budget > 0) budget + 4096 else 0)
+        val body = JSONObject().put("model", model).put("max_tokens", limit).put("messages", msgs).put("stream", true)
         if (!r.system.isNullOrBlank()) body.put("system", r.system)
+        if (budget > 0) body.put("thinking", JSONObject().put("type", "enabled").put("budget_tokens", budget))
+        else r.temperature?.let { body.put("temperature", it.coerceIn(0.0, 1.0)) }
         if (r.webSearch) body.put("tools", JSONArray().put(JSONObject().put("type", "web_search_20250305").put("name", "web_search").put("max_uses", 5)))
         val resp = try {
             post("$base/messages", anthropicHeaders(key), body, holder)
         } catch (e: ApiException) {
-            if (e.kind == ErrKind.BAD_REQUEST && e.raw.contains("max_tokens") && maxTokens > 4096) {
+            if (e.kind == ErrKind.BAD_REQUEST && e.raw.contains("max_tokens") && maxTokens > 4096 && r.maxTokens == null && budget == 0) {
                 return streamAnthropic(base, key, model, r, sink, holder, 4096)
             }
             throw e
         }
+        var inTok = 0
         readEvents(resp, holder) { data ->
             val o = try { JSONObject(data) } catch (e: Exception) { return@readEvents true }
             when (o.optString("type")) {
+                "message_start" -> o.optJSONObject("message")?.optJSONObject("usage")?.let { u ->
+                    inTok = u.optInt("input_tokens") + u.optInt("cache_read_input_tokens") + u.optInt("cache_creation_input_tokens")
+                }
+                "message_delta" -> o.optJSONObject("usage")?.let { u -> sink.onUsage(inTok, u.optInt("output_tokens"), null) }
                 "content_block_delta" -> {
                     val d = o.optJSONObject("delta")
                     when (d?.optString("type")) {
@@ -339,15 +391,24 @@ object Api {
         val body = JSONObject().put("contents", contents)
         if (!r.system.isNullOrBlank()) body.put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", r.system))))
         if (r.webSearch) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
+        val gen = JSONObject()
+        r.temperature?.let { gen.put("temperature", it) }
+        r.maxTokens?.let { gen.put("maxOutputTokens", it) }
         if (model.startsWith("gemini-2.5") || model.startsWith("gemini-3")) {
-            body.put("generationConfig", JSONObject().put("thinkingConfig", JSONObject().put("includeThoughts", true)))
+            val tc = JSONObject().put("includeThoughts", true)
+            when (r.reasoning) { "low" -> 1024; "medium" -> 8192; "high" -> 24576; else -> null }?.let { tc.put("thinkingBudget", it) }
+            gen.put("thinkingConfig", tc)
         }
+        if (gen.length() > 0) body.put("generationConfig", gen)
         val resp = post("$base/models/$model:streamGenerateContent?alt=sse", mapOf("x-goog-api-key" to key), body, holder)
         readEvents(resp, holder) { data ->
             val o = try { JSONObject(data) } catch (e: Exception) { return@readEvents true }
             o.optJSONObject("error")?.let { throw httpError(it.optInt("code", 500), o.toString()) }
             o.optJSONObject("promptFeedback")?.optString("blockReason")?.takeIf { it.isNotEmpty() }?.let {
                 throw ApiException(ErrKind.BLOCKED, 400, it)
+            }
+            o.optJSONObject("usageMetadata")?.let { u ->
+                sink.onUsage(u.optInt("promptTokenCount"), u.optInt("candidatesTokenCount") + u.optInt("thoughtsTokenCount"), null)
             }
             val parts = o.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
             if (parts != null) for (i in 0 until parts.length()) {
@@ -358,6 +419,31 @@ object Api {
             }
             true
         }
+    }
+
+    class Release(val version: String, val apkUrl: String?, val pageUrl: String)
+
+    /** Asks GitHub for the newest published version. Only runs when the user presses the button. */
+    fun latestRelease(): Release {
+        val o = JSONObject(get("https://api.github.com/repos/semihu35/kopru/releases/latest", mapOf("Accept" to "application/vnd.github+json")))
+        val assets = o.optJSONArray("assets") ?: JSONArray()
+        var apk: String? = null
+        for (i in 0 until assets.length()) {
+            val a = assets.getJSONObject(i)
+            if (a.optString("name").endsWith(".apk")) { apk = a.optString("browser_download_url"); break }
+        }
+        return Release(o.optString("tag_name").removePrefix("v"), apk, o.optString("html_url"))
+    }
+
+    /** True when [a] is a newer version number than [b], e.g. "1.10" > "1.9". */
+    fun newer(a: String, b: String): Boolean {
+        val x = a.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val y = b.split(".").map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        for (i in 0 until maxOf(x.size, y.size)) {
+            val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }
+            if (d != 0) return d > 0
+        }
+        return false
     }
 
     /** A short, non-streaming question; used for summaries and the connection test. */

@@ -21,6 +21,7 @@ class SettingsActivity : BaseActivity() {
     private lateinit var body: LinearLayout
     private lateinit var defaultButton: MaterialButton
     private lateinit var visionButton: MaterialButton
+    private lateinit var profileButton: MaterialButton
     private var backupText = ""
 
     private val pickDefault = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -116,23 +117,16 @@ class SettingsActivity : BaseActivity() {
         body.addView(Ui.text(this, str(R.string.vision_model_note), 14f))
         body.addView(Ui.button(this, str(R.string.fallback_order)) { startActivity(Intent(this, FallbackActivity::class.java)) })
         switch(R.string.use_fallback, Prefs.useFallback) { Prefs.useFallback = it }
+        switch(R.string.ask_before_paid, Prefs.askBeforePaid) { Prefs.askBeforePaid = it }
 
-        section(R.string.my_instructions)
+        section(R.string.instruction_profiles)
         body.addView(Ui.text(this, str(R.string.instructions_note), 14f))
-        val box = Ui.input(this, str(R.string.instructions_hint), true).apply {
-            setText(Prefs.instructions)
-            minLines = 3
-            maxLines = 10
-        }
-        body.addView(Ui.labelFor(this, str(R.string.my_instructions), box))
-        body.addView(box)
-        body.addView(Ui.button(this, str(R.string.save_instructions)) {
-            Prefs.instructions = box.text.toString().trim()
-            Ui.announce(box, str(if (Prefs.instructions.isEmpty()) R.string.instructions_cleared else R.string.instructions_saved))
-        })
+        profileButton = Ui.button(this, "") { startActivity(Intent(this, ProfilesActivity::class.java)) }
+        body.addView(profileButton)
 
         section(R.string.replies)
         switch(R.string.auto_read, Prefs.autoRead) { Prefs.autoRead = it }
+        switch(R.string.notify_when_done, Prefs.notifyDone) { Prefs.notifyDone = it }
         radios(R.string.while_writing, listOf(
             "sound" to R.string.feedback_sound, "vibrate" to R.string.feedback_vibrate, "off" to R.string.feedback_off
         ), Prefs.writingFeedback) { Prefs.writingFeedback = it }
@@ -151,10 +145,16 @@ class SettingsActivity : BaseActivity() {
             recreate()
         }
 
+        advanced()
+
         section(R.string.backup)
         body.addView(Ui.text(this, str(R.string.backup_note), 14f))
         body.addView(Ui.button(this, str(R.string.create_backup)) { askBackupPassword() })
         body.addView(Ui.button(this, str(R.string.restore_backup)) { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) })
+
+        section(R.string.updates)
+        body.addView(Ui.text(this, str(R.string.update_note), 14f))
+        body.addView(Ui.button(this, str(R.string.check_update)) { checkUpdate() })
 
         section(R.string.data)
         body.addView(Ui.button(this, str(R.string.delete_all_chats)) {
@@ -170,8 +170,109 @@ class SettingsActivity : BaseActivity() {
         updateButtons()
     }
 
+    /** Temperature, length and thinking level, in a section that starts closed. */
+    private fun advanced() {
+        body.addView(Ui.spacer(this, 8))
+        val header = Ui.text(this, "", 21f).apply {
+            minHeight = dp(52)
+            isClickable = true
+            isFocusable = true
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setBackgroundResource(android.R.drawable.list_selector_background)
+        }
+        val box = Ui.vertical(this).apply { visibility = View.GONE }
+        var open = false
+        Ui.expandable(header, str(R.string.advanced), false)
+        header.setOnClickListener {
+            open = !open
+            box.visibility = if (open) View.VISIBLE else View.GONE
+            Ui.expandable(header, str(R.string.advanced), open)
+            if (android.os.Build.VERSION.SDK_INT < 30) Ui.announce(header, str(if (open) R.string.state_expanded else R.string.state_collapsed))
+        }
+        body.addView(header)
+        body.addView(box)
+        box.addView(Ui.text(this, str(R.string.advanced_note), 14f))
+        val temp = Ui.input(this, str(R.string.temperature_hint), false).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(Prefs.temperature)
+        }
+        box.addView(Ui.labelFor(this, str(R.string.temperature), temp))
+        box.addView(temp)
+        val max = Ui.input(this, str(R.string.max_tokens_hint), false).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(Prefs.maxTokens)
+        }
+        box.addView(Ui.labelFor(this, str(R.string.max_tokens), max))
+        box.addView(max)
+        box.addView(Ui.text(this, str(R.string.reasoning), 15f))
+        val g = RadioGroup(this)
+        listOf("" to R.string.reasoning_default, "low" to R.string.reasoning_low, "medium" to R.string.reasoning_medium, "high" to R.string.reasoning_high)
+            .forEach { (value, textId) ->
+                g.addView(RadioButton(this).apply {
+                    id = View.generateViewId()
+                    text = l(textId)
+                    minHeight = dp(48)
+                    tag = value
+                    isChecked = value == Prefs.reasoning
+                })
+            }
+        g.setOnCheckedChangeListener { group, id -> (group.findViewById<RadioButton>(id)?.tag as? String)?.let { Prefs.reasoning = it } }
+        box.addView(g)
+        box.addView(Ui.text(this, str(R.string.reasoning_note), 14f))
+        box.addView(Ui.button(this, str(R.string.save_advanced)) {
+            val t = temp.text.toString().trim().replace(',', '.')
+            val tv = t.toDoubleOrNull()
+            if (t.isNotEmpty() && (tv == null || tv < 0 || tv > 2)) {
+                Ui.announce(temp, str(R.string.temperature_invalid))
+                return@button
+            }
+            val m = max.text.toString().trim()
+            if (m.isNotEmpty() && (m.toIntOrNull() ?: 0) <= 0) {
+                Ui.announce(max, str(R.string.max_tokens_invalid))
+                return@button
+            }
+            Prefs.temperature = t
+            Prefs.maxTokens = m
+            Ui.announce(header, str(R.string.saved))
+        })
+        box.addView(Ui.button(this, str(R.string.reset_advanced)) {
+            Prefs.temperature = ""; Prefs.maxTokens = ""; Prefs.reasoning = ""
+            temp.text?.clear(); max.text?.clear()
+            (g.getChildAt(0) as? RadioButton)?.isChecked = true
+            Ui.announce(header, str(R.string.advanced_reset_done))
+        })
+    }
+
+    private fun checkUpdate() {
+        Ui.announce(body, str(R.string.checking_update))
+        Generator.io {
+            val r = try { Api.latestRelease() } catch (e: Exception) { null }
+            Generator.post {
+                if (isFinishing) return@post
+                when {
+                    r == null || r.version.isEmpty() -> Ui.dialog(this).setTitle(l(R.string.updates)).setMessage(l(R.string.update_failed))
+                        .setPositiveButton(l(R.string.close), null).show()
+                    Api.newer(r.version, BuildConfig.VERSION_NAME) -> Ui.dialog(this).setTitle(l(R.string.updates))
+                        .setMessage(Text.span(str(R.string.update_available, r.version, BuildConfig.VERSION_NAME), c = this))
+                        .setPositiveButton(l(R.string.download_update)) { _, _ ->
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl ?: r.pageUrl)))
+                            } catch (e: Exception) {
+                                Ui.toast(this, str(R.string.no_browser))
+                            }
+                        }
+                        .setNegativeButton(l(R.string.close), null).show()
+                    else -> Ui.dialog(this).setTitle(l(R.string.updates))
+                        .setMessage(Text.span(str(R.string.up_to_date, BuildConfig.VERSION_NAME), c = this))
+                        .setPositiveButton(l(R.string.close), null).show()
+                }
+            }
+        }
+    }
+
     private fun updateButtons() {
         if (!::defaultButton.isInitialized) return
+        Ui.setLabel(profileButton, Prefs.profile(Prefs.defaultProfile)?.let { str(R.string.default_profile_is, it.name) } ?: str(R.string.default_profile_none))
         Ui.setLabel(defaultButton, Prefs.defaultModel?.let { str(R.string.default_model_is, Providers.label(it)) } ?: str(R.string.default_model_none))
         Ui.setLabel(visionButton, Prefs.visionModel?.let { str(R.string.vision_model_is, Providers.label(it)) } ?: str(R.string.vision_model_none))
     }
@@ -214,13 +315,13 @@ class SettingsActivity : BaseActivity() {
     private fun readBackup(uri: Uri) {
         val text = try { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
         val parsed = text?.let { Backup.parse(it) }
-        if (parsed == null) {
-            Ui.dialog(this).setTitle(l(R.string.restore_backup)).setMessage(l(R.string.backup_invalid))
+        if (parsed == null || parsed.tooNew) {
+            Ui.dialog(this).setTitle(l(R.string.restore_backup)).setMessage(l(if (parsed == null) R.string.backup_invalid else R.string.backup_too_new))
                 .setPositiveButton(l(R.string.close), null).show()
             return
         }
-        if (!parsed.hasKeys) {
-            confirmRestore(parsed, null)
+        if (!parsed.needsPassword) {
+            chooseMode(parsed, null)
             return
         }
         val box = Ui.input(this, str(R.string.backup_password_hint), false).apply {
@@ -228,17 +329,29 @@ class SettingsActivity : BaseActivity() {
         }
         val wrap = Ui.vertical(this).apply {
             setPadding(dp(20), dp(8), dp(20), 0)
-            addView(Ui.text(this@SettingsActivity, str(R.string.restore_password_note), 14f))
+            addView(Ui.text(this@SettingsActivity, str(if (parsed.encrypted) R.string.restore_password_needed else R.string.restore_password_note), 14f))
             addView(Ui.labelFor(this@SettingsActivity, str(R.string.backup_password), box))
             addView(box)
         }
         Ui.dialog(this).setTitle(l(R.string.restore_backup)).setView(wrap)
-            .setPositiveButton(l(R.string.restore)) { _, _ -> confirmRestore(parsed, box.text.toString()) }
+            .setPositiveButton(l(R.string.continue_)) { _, _ -> chooseMode(parsed, box.text.toString()) }
             .setNegativeButton(l(R.string.cancel), null).show()
     }
 
-    private fun confirmRestore(parsed: Backup.Parsed, pw: String?) {
-        if (!Backup.restore(parsed, pw)) {
+    /** Merge keeps the chats on this phone; replace removes them first. */
+    private fun chooseMode(parsed: Backup.Parsed, pw: String?) {
+        val items = listOf(R.string.restore_merge, R.string.restore_replace)
+        Ui.dialog(this).setTitle(l(R.string.restore_how))
+            .setItems(Ui.items(this, items)) { _, w ->
+                if (items[w] == R.string.restore_replace) {
+                    Ui.confirm(this, str(R.string.restore_replace_q), str(R.string.cannot_undo), str(R.string.restore)) { confirmRestore(parsed, pw, false) }
+                } else confirmRestore(parsed, pw, true)
+            }
+            .setNegativeButton(l(R.string.cancel), null).show()
+    }
+
+    private fun confirmRestore(parsed: Backup.Parsed, pw: String?, merge: Boolean) {
+        if (!Backup.restore(parsed, pw, merge)) {
             Ui.dialog(this).setTitle(l(R.string.restore_backup)).setMessage(l(R.string.wrong_password))
                 .setPositiveButton(l(R.string.close), null).show()
             return

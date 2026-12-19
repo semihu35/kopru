@@ -189,7 +189,21 @@ object Markdown {
             out.append(c)
             i++
         }
+        autoLink(out)
         return out
+    }
+
+    private val bareUrl = Regex("https?://[^\\s<>()\\[\\]\"']+[^\\s<>()\\[\\]\"'.,;:!?]")
+
+    /** Web addresses written without Markdown become real links too, so they show in the reader's links menu. */
+    private fun autoLink(sb: SpannableStringBuilder) {
+        bareUrl.findAll(sb).forEach { m ->
+            val s = m.range.first
+            val e = m.range.last + 1
+            if (sb.getSpans(s, e, URLSpan::class.java).isEmpty()) {
+                sb.setSpan(URLSpan(m.value), s, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
     }
 
     /** Plain text without Markdown marks, for copying and reading aloud. */

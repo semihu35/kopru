@@ -37,9 +37,59 @@ object Prefs {
         get() = str("writing_feedback", "sound")
         set(v) = put("writing_feedback", v)
 
-    var instructions: String
+    /** Kept only to move the single instructions box of version 1.0 into a profile. */
+    private var legacyInstructions: String
         get() = str("instructions", "")
         set(v) = put("instructions", v)
+
+    var profiles: List<Profile>
+        get() {
+            migrate()
+            val arr = try { JSONArray(str("profiles", "[]")) } catch (e: Exception) { JSONArray() }
+            return (0 until arr.length()).map { Profile.from(arr.getJSONObject(it)) }
+        }
+        set(v) = put("profiles", JSONArray(v.map { it.toJson() }).toString())
+
+    /** The profile new chats start with; empty means no instructions. */
+    var defaultProfile: String
+        get() { migrate(); return str("default_profile", "") }
+        set(v) = put("default_profile", v)
+
+    private fun migrate() {
+        if (bool("profiles_migrated", false)) return
+        putBool("profiles_migrated", true)
+        val old = legacyInstructions.trim()
+        if (old.isNotEmpty()) {
+            val p = Profile(name = Strings.get(R.string.my_instructions), text = old)
+            put("profiles", JSONArray(listOf(p.toJson())).toString())
+            put("default_profile", p.id)
+            legacyInstructions = ""
+        }
+    }
+
+    fun profile(id: String?): Profile? = if (id.isNullOrEmpty()) null else profiles.firstOrNull { it.id == id }
+
+    var askBeforePaid: Boolean
+        get() = bool("ask_before_paid", true)
+        set(v) = putBool("ask_before_paid", v)
+
+    /** Advanced settings; empty means the model's own default. */
+    var temperature: String
+        get() = str("temperature", "")
+        set(v) = put("temperature", v)
+
+    var maxTokens: String
+        get() = str("max_tokens", "")
+        set(v) = put("max_tokens", v)
+
+    /** "", "low", "medium", "high" */
+    var reasoning: String
+        get() = str("reasoning", "")
+        set(v) = put("reasoning", v)
+
+    var notifyDone: Boolean
+        get() = bool("notify_done", true)
+        set(v) = putBool("notify_done", v)
 
     var textSize: String
         get() = str("text_size", "normal")
@@ -69,7 +119,13 @@ object Prefs {
         put("theme", theme)
         put("auto_read", autoRead)
         put("writing_feedback", writingFeedback)
-        put("instructions", instructions)
+        put("profiles", JSONArray(profiles.map { it.toJson() }))
+        put("default_profile", defaultProfile)
+        put("ask_before_paid", askBeforePaid)
+        put("temperature", temperature)
+        put("max_tokens", maxTokens)
+        put("reasoning", reasoning)
+        put("notify_done", notifyDone)
         put("text_size", textSize)
         put("default_model", defaultModel?.encode() ?: "")
         put("vision_model", visionModel?.encode() ?: "")
@@ -82,7 +138,21 @@ object Prefs {
         if (o.has("theme")) theme = o.optString("theme", "system")
         if (o.has("auto_read")) autoRead = o.optBoolean("auto_read", true)
         if (o.has("writing_feedback")) writingFeedback = o.optString("writing_feedback", "sound")
-        if (o.has("instructions")) instructions = o.optString("instructions")
+        if (o.has("instructions") && !o.has("profiles")) {
+            val t = o.optString("instructions").trim()
+            if (t.isNotEmpty()) {
+                val p = Profile(name = Strings.get(R.string.my_instructions), text = t)
+                profiles = profiles + p
+                defaultProfile = p.id
+            }
+        }
+        o.optJSONArray("profiles")?.let { a -> profiles = (0 until a.length()).map { Profile.from(a.getJSONObject(it)) } }
+        if (o.has("default_profile")) defaultProfile = o.optString("default_profile")
+        if (o.has("ask_before_paid")) askBeforePaid = o.optBoolean("ask_before_paid", true)
+        if (o.has("temperature")) temperature = o.optString("temperature")
+        if (o.has("max_tokens")) maxTokens = o.optString("max_tokens")
+        if (o.has("reasoning")) reasoning = o.optString("reasoning")
+        if (o.has("notify_done")) notifyDone = o.optBoolean("notify_done", true)
         if (o.has("text_size")) textSize = o.optString("text_size", "normal")
         if (o.has("default_model")) defaultModel = ModelRef.parse(o.optString("default_model"))
         if (o.has("vision_model")) visionModel = ModelRef.parse(o.optString("vision_model"))
@@ -102,5 +172,14 @@ data class ModelRef(val provider: String, val model: String) {
             if (i <= 0 || i == s.length - 1) return null
             return ModelRef(s.substring(0, i), s.substring(i + 1))
         }
+    }
+}
+
+/** A saved set of instructions, such as "Coding" or "Short answers". */
+data class Profile(val id: String = java.util.UUID.randomUUID().toString().take(8), val name: String, val text: String) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("text", text)
+
+    companion object {
+        fun from(o: JSONObject) = Profile(o.optString("id"), o.optString("name"), o.optString("text"))
     }
 }

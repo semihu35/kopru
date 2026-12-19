@@ -18,7 +18,15 @@ data class ProviderDef(
     val keyRequired: Boolean = true,
 )
 
-data class ModelInfo(val id: String, val name: String = id, val context: Int = 0, val vision: Boolean? = null)
+/** Prices are in US dollars per token; -1 when the service does not tell. */
+data class ModelInfo(
+    val id: String,
+    val name: String = id,
+    val context: Int = 0,
+    val vision: Boolean? = null,
+    val priceIn: Double = -1.0,
+    val priceOut: Double = -1.0,
+)
 
 object Providers {
     val builtIn = listOf(
@@ -97,7 +105,8 @@ object Providers {
             val o = arr.getJSONObject(it)
             ModelInfo(
                 o.getString("id"), o.optString("name", o.getString("id")), o.optInt("ctx", 0),
-                if (o.has("vision")) o.optBoolean("vision") else null
+                if (o.has("vision")) o.optBoolean("vision") else null,
+                o.optDouble("pin", -1.0), o.optDouble("pout", -1.0)
             )
         }
     }
@@ -106,6 +115,7 @@ object Providers {
         val arr = JSONArray()
         list.forEach { m ->
             val o = JSONObject().put("id", m.id).put("name", m.name).put("ctx", m.context)
+                .put("pin", m.priceIn).put("pout", m.priceOut)
             if (m.vision != null) o.put("vision", m.vision)
             arr.put(o)
         }
@@ -123,18 +133,35 @@ object Providers {
         return "${p.name}, $name"
     }
 
+    /** True when the model is known to cost nothing, or the service is free to use. */
+    fun isFree(ref: ModelRef): Boolean {
+        val m = modelInfo(ref)
+        if (m != null && m.priceIn == 0.0 && m.priceOut == 0.0) return true
+        if (ref.model.endsWith(":free")) return true
+        return ref.provider in setOf("evren", "groq", "cerebras", "gemini")
+    }
+
+    /** True when using the model is known to cost money. */
+    fun isPaid(ref: ModelRef): Boolean {
+        if (isFree(ref)) return false
+        val m = modelInfo(ref)
+        if (m != null && (m.priceIn > 0 || m.priceOut > 0)) return true
+        return ref.provider in setOf("anthropic", "openai", "xai", "deepseek", "openrouter")
+    }
+
     // ---- backup ----
 
-    fun toJson(includeKeysPassword: String?): JSONObject {
+    /** Keys are only included when the whole backup is encrypted with the user's password. */
+    fun toJson(includeKeys: Boolean): JSONObject {
         val o = JSONObject()
         o.put("customs", JSONArray(sp.getString("customs", "[]")))
         val urls = JSONObject()
         all().forEach { p -> sp.getString("url_${p.id}", null)?.let { urls.put(p.id, it) } }
         o.put("urls", urls)
-        if (!includeKeysPassword.isNullOrEmpty()) {
+        if (includeKeys) {
             val keys = JSONObject()
             all().forEach { p -> key(p)?.let { keys.put(p.id, it) } }
-            o.put("keys", Crypto.encryptWithPassword(keys.toString(), includeKeysPassword))
+            o.put("plain_keys", keys)
         }
         return o
     }
@@ -147,11 +174,13 @@ object Providers {
         o.optJSONArray("customs")?.let { e.putString("customs", it.toString()) }
         o.optJSONObject("urls")?.let { u -> u.keys().forEach { id -> e.putString("url_$id", u.getString(id)) } }
         e.apply()
+        // Backups made by version 1.0 kept only the keys encrypted.
         if (o.has("keys") && !password.isNullOrEmpty()) {
             val plain = Crypto.decryptWithPassword(o.getString("keys"), password) ?: return false
             val k = JSONObject(plain)
             k.keys().forEach { id -> get(id)?.let { setKey(it, k.getString(id)) } }
         }
+        o.optJSONObject("plain_keys")?.let { k -> k.keys().forEach { id -> get(id)?.let { setKey(it, k.getString(id)) } } }
         return true
     }
 }

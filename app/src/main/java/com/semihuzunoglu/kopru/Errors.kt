@@ -8,6 +8,7 @@ object Errors {
             when (e.kind) {
                 ErrKind.NO_INTERNET -> R.string.err_no_internet
                 ErrKind.NO_ADDRESS -> R.string.err_no_address
+                ErrKind.INSECURE -> R.string.err_insecure
                 ErrKind.KEY -> R.string.err_key
                 ErrKind.BALANCE -> R.string.err_balance
                 ErrKind.NOT_FOUND -> R.string.err_not_found

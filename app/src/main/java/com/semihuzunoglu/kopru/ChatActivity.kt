@@ -68,10 +68,21 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         if (uri != null) writeTo(uri, saveText)
     }
 
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private val pickProfile = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        ProfilesActivity.result(r.data)?.let { id ->
+            chat.profile = id
+            if (chat.messages.isNotEmpty()) ChatStore.save(chat)
+            val name = Prefs.profile(id)?.name ?: str(R.string.no_profile)
+            Ui.announce(input, str(R.string.profile_selected, name))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent.getStringExtra(EXTRA_ID)
-        chat = id?.let { ChatStore.get(it) } ?: Chat(model = Prefs.defaultModel)
+        chat = id?.let { ChatStore.get(it) } ?: Chat(model = Prefs.defaultModel, profile = Prefs.defaultProfile)
         buildUi()
         if (intent.getBooleanExtra(EXTRA_SHARED, false)) takeShared()
         rebuild()
@@ -156,6 +167,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     override fun onResume() {
         super.onResume()
+        Generator.visibleChat = chat.id
         Generator.addListener(this)
         updateTop()
         updateSend()
@@ -163,6 +175,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     }
 
     override fun onPause() {
+        if (Generator.visibleChat == chat.id) Generator.visibleChat = null
         Generator.removeListener(this)
         super.onPause()
     }
@@ -225,6 +238,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     }
 
     private fun startReply() {
+        askNotifications()
         Generator.start(chat)
         updateSend()
         rebuild()
@@ -234,6 +248,17 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun stop() {
         Generator.stop()
+    }
+
+    /** Asked once, so a finished reply can be reported while the app is in the background. */
+    private fun askNotifications() {
+        if (android.os.Build.VERSION.SDK_INT < 33) return
+        val sp = getSharedPreferences("settings", MODE_PRIVATE)
+        if (sp.getBoolean("asked_notifications", false)) return
+        sp.edit().putBoolean("asked_notifications", true).apply()
+        if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun regenerate(m: Message) {
@@ -295,7 +320,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         when (reply.state) {
             "error" -> Ui.announce(input, reply.text)
             "stopped" -> Ui.announce(input, str(R.string.reply_stopped))
-            else -> if (Prefs.autoRead) Ui.announceAuto(input, Markdown.plain(reply.text)) else Ui.announce(input, str(R.string.reply_ready))
+            else -> if (Prefs.autoRead) Ui.announceLong(input, Markdown.plain(reply.text)) else Ui.announce(input, str(R.string.reply_ready))
         }
     }
 
@@ -306,6 +331,25 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             .setMessage(Text.span(msg + "\n\n" + str(R.string.files_not_sent_body), c = this))
             .setPositiveButton(l(R.string.choose_and_send)) { _, _ -> chooseUnsent() }
             .setNegativeButton(l(R.string.close), null).show()
+    }
+
+    override fun onNotice(chatId: String, text: String) {
+        if (chatId != chat.id) return
+        rebuild()
+        Ui.announce(input, text)
+    }
+
+    override fun onConfirmPaid(chatId: String, from: ModelRef, to: ModelRef, answer: (Boolean) -> Unit): Boolean {
+        if (chatId != chat.id || isFinishing) return false
+        var done = false
+        val reply = { ok: Boolean -> if (!done) { done = true; answer(ok) } }
+        Ui.dialog(this).setTitle(l(R.string.paid_switch_title))
+            .setMessage(Text.span(str(R.string.paid_switch_body, Providers.label(from), Providers.label(to)), c = this))
+            .setPositiveButton(Text.span(str(R.string.paid_switch_yes, Providers.label(to)), c = this)) { _, _ -> reply(true) }
+            .setNegativeButton(l(R.string.paid_switch_no)) { _, _ -> reply(false) }
+            .setOnDismissListener { reply(false) }
+            .show()
+        return true
     }
 
     override fun onContextNearlyFull(chatId: String) {
@@ -422,7 +466,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun readLast() {
         val m = lastReply()
-        if (m == null) Ui.announce(input, str(R.string.no_reply_yet)) else Ui.announceAuto(input, Markdown.plain(m.text))
+        if (m == null) Ui.announce(input, str(R.string.no_reply_yet)) else Ui.announceLong(input, Markdown.plain(m.text))
     }
 
     private fun saveAs(name: String, text: String) {
@@ -441,27 +485,107 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun safeName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), " ").trim().take(50).ifEmpty { "kopru" }
 
-    private fun replyOptions(m: Message) {
-        val isLast = chat.messages.lastOrNull() === m
-        val items = mutableListOf(R.string.read_aloud, R.string.save_as_text, R.string.save_as_markdown)
-        if (m.thinking.isNotBlank()) items.add(R.string.copy_thinking)
-        if (isLast && Generator.runningChat == null) items.add(R.string.regenerate)
-        Ui.dialog(this).setTitle(l(R.string.reply_options))
-            .setItems(Ui.items(this, items)) { _, w ->
-                when (items[w]) {
-                    R.string.read_aloud -> Ui.announceAuto(input, Markdown.plain(m.text))
-                    R.string.save_as_text -> saveAs(safeName(chat.title) + ".txt", Markdown.plain(m.text))
-                    R.string.save_as_markdown -> saveAs(safeName(chat.title) + ".md", m.text)
-                    R.string.copy_thinking -> { Ui.copy(this, m.thinking); Ui.announce(input, str(R.string.copied)) }
-                    R.string.regenerate -> regenerate(m)
-                }
+    /** The actions of one message, in the order they are offered. Used by the Options button and the reader's actions menu. */
+    private fun actionsFor(m: Message): List<Int> {
+        val list = mutableListOf<Int>()
+        val running = Generator.runningChat != null
+        if (m.isUser) {
+            if (m.text.isNotEmpty() && !running) list.add(R.string.edit_resend)
+            if (m.text.isNotEmpty()) list.addAll(listOf(R.string.copy, R.string.share))
+        } else if (m.state != "error") {
+            list.addAll(listOf(R.string.copy, R.string.share, R.string.read_aloud, R.string.save_as_text, R.string.save_as_markdown))
+            if (m.thinking.isNotBlank()) list.add(R.string.copy_thinking)
+            if (chat.messages.lastOrNull() === m && !running) list.add(R.string.regenerate)
+        }
+        if (!running) list.addAll(listOf(R.string.delete_message, R.string.fork_here))
+        return list
+    }
+
+    private fun runAction(m: Message, action: Int) {
+        when (action) {
+            R.string.edit_resend -> editMessage(m)
+            R.string.copy -> { Ui.copy(this, if (m.isUser) m.text else m.text); Ui.announce(input, str(R.string.copied)) }
+            R.string.share -> Ui.share(this, m.text)
+            R.string.read_aloud -> Ui.announceLong(input, Markdown.plain(m.text))
+            R.string.save_as_text -> saveAs(safeName(chat.title) + ".txt", Markdown.plain(m.text))
+            R.string.save_as_markdown -> saveAs(safeName(chat.title) + ".md", m.text)
+            R.string.copy_thinking -> { Ui.copy(this, m.thinking); Ui.announce(input, str(R.string.copied)) }
+            R.string.regenerate -> regenerate(m)
+            R.string.delete_message -> Ui.confirm(this, str(R.string.delete_message_q), str(R.string.cannot_undo), str(R.string.delete)) {
+                if (Generator.runningChat != null) return@confirm
+                chat.messages.remove(m)
+                m.files.forEach { f -> if (chat.messages.none { o -> o.files.any { it.path == f.path } }) f.file().delete() }
+                ChatStore.save(chat)
+                rebuild()
+                Ui.announce(input, str(R.string.message_deleted))
             }
+            R.string.fork_here -> fork(m)
+        }
+    }
+
+    private fun messageOptions(m: Message) {
+        val items = actionsFor(m)
+        Ui.dialog(this).setTitle(l(if (m.isUser) R.string.message_options else R.string.reply_options))
+            .setItems(Ui.items(this, items)) { _, w -> runAction(m, items[w]) }
             .setNegativeButton(l(R.string.close), null).show()
     }
 
+    /** A new chat that holds a copy of this chat up to the chosen message. */
+    private fun fork(m: Message) {
+        val idx = chat.messages.indexOf(m)
+        if (idx < 0) return
+        val n = Chat(title = str(R.string.fork_title, titleText()), model = chat.model, webSearch = chat.webSearch, profile = chat.profile)
+        chat.messages.subList(0, idx + 1).filter { it.state != "error" }.forEach { old ->
+            val copy = Message.from(old.toJson())
+            val files = copy.files.map { f ->
+                val src = f.file()
+                if (src.exists()) {
+                    val dst = java.io.File(ChatStore.attachDir, java.util.UUID.randomUUID().toString() + "." + src.extension)
+                    try { src.copyTo(dst); f.copy(path = dst.path) } catch (e: Exception) { f }
+                } else f
+            }
+            n.messages.add(
+                Message(
+                    role = copy.role, text = copy.text, files = files.toMutableList(), thinking = copy.thinking, model = copy.model,
+                    state = if (copy.state == "summary") "summary" else "ok", inTokens = copy.inTokens, outTokens = copy.outTokens,
+                    cost = copy.cost, estimated = copy.estimated
+                )
+            )
+        }
+        ChatStore.save(n)
+        Ui.toast(this, str(R.string.fork_done))
+        startActivity(Intent(this, ChatActivity::class.java).putExtra(EXTRA_ID, n.id))
+    }
+
+    private fun usageText(m: Message): String {
+        val tokens = str(if (m.estimated) R.string.usage_tokens_estimated else R.string.usage_tokens, m.inTokens, m.outTokens)
+        return when {
+            m.cost == 0.0 -> tokens + " " + str(R.string.usage_free)
+            m.cost > 0 -> tokens + " " + str(R.string.usage_cost, money(m.cost))
+            else -> tokens
+        }
+    }
+
+    private fun money(d: Double): String {
+        val f = java.text.NumberFormat.getNumberInstance(Text.locale(Text.uiLang(this)))
+        f.maximumFractionDigits = if (d < 0.01) 5 else if (d < 1) 4 else 2
+        f.minimumFractionDigits = 2
+        return f.format(d)
+    }
+
+    private fun showUsage() {
+        val parts = mutableListOf(str(R.string.usage_chat_tokens, chat.totalIn(), chat.totalOut()))
+        if (chat.costKnown()) parts.add(str(R.string.usage_chat_cost, money(chat.totalCost())))
+        if (chat.messages.any { it.estimated }) parts.add(str(R.string.usage_estimated_note))
+        Ui.dialog(this).setTitle(l(R.string.usage_info)).setMessage(Text.span(parts.joinToString("\n\n"), c = this))
+            .setPositiveButton(l(R.string.close), null).show()
+    }
+
     private fun chatOptions() {
-        val items = mutableListOf(R.string.rename, R.string.change_model)
-        if (chat.messages.isNotEmpty()) items.addAll(listOf(R.string.summarize_new_chat, R.string.save_chat_file, R.string.delete_chat))
+        val items = mutableListOf(R.string.rename, R.string.change_model, R.string.instruction_profile)
+        if (chat.messages.isNotEmpty()) items.addAll(
+            listOf(R.string.usage_info, R.string.summarize_new_chat, R.string.save_chat_file, R.string.save_chat_text, R.string.share_chat, R.string.delete_chat)
+        )
         Ui.dialog(this).setTitle(l(R.string.chat_options))
             .setItems(Ui.items(this, items)) { _, w ->
                 when (items[w]) {
@@ -474,8 +598,12 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                         }
                     }
                     R.string.change_model -> openPicker()
+                    R.string.instruction_profile -> pickProfile.launch(ProfilesActivity.pickIntent(this, chat.profile ?: Prefs.defaultProfile))
+                    R.string.usage_info -> showUsage()
                     R.string.summarize_new_chat -> summarize()
                     R.string.save_chat_file -> saveAs(safeName(chat.title) + ".md", exportChat())
+                    R.string.save_chat_text -> saveAs(safeName(chat.title) + ".txt", Markdown.plain(exportChat()))
+                    R.string.share_chat -> Ui.share(this, Markdown.plain(exportChat()))
                     R.string.delete_chat -> Ui.confirm(this, str(R.string.delete_chat_q), str(R.string.cannot_undo), str(R.string.delete)) {
                         if (Generator.isRunning(chat.id)) Generator.stop()
                         ChatStore.delete(chat)
@@ -524,11 +652,22 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     }
 
     private fun rebuild() {
-        adapter.items = buildItems()
+        val list = buildItems()
+        val seen = HashMap<String, Int>()
+        list.forEach { item ->
+            val base = (item.msg?.id ?: "chat") + ":" + item.type
+            val n = seen.getOrDefault(base, 0)
+            seen[base] = n + 1
+            item.key = "$base:$n"
+        }
+        adapter.items = list
         adapter.notifyDataSetChanged()
     }
 
-    class Item(val type: Int, val msg: Message? = null, val text: CharSequence = "", val extra: String = "", val auto: Boolean = false)
+    class Item(val type: Int, val msg: Message? = null, val text: CharSequence = "", val extra: String = "", val auto: Boolean = false) {
+        /** Set after the list is built: message id plus place inside the message, so the list keeps focus steady. */
+        var key: String = ""
+    }
 
     private fun buildItems(): List<Item> {
         val out = mutableListOf<Item>()
@@ -551,7 +690,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                     val unsent = m.files.filter { !it.sent }
                     if (unsent.isNotEmpty()) out.add(Item(T_NOTE, m, resources.getQuantityString(R.plurals.files_not_sent, unsent.size, unsent.size)))
                 }
-                out.add(Item(T_USER_ACTIONS, m))
+                out.add(Item(T_OPTIONS, m))
             } else {
                 val label = if (m.model != null) str(R.string.reply_with_model, Providers.label(m.model)) else str(R.string.reply)
                 out.add(Item(T_HEADER, m, label))
@@ -571,7 +710,8 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 }
                 addBlocks(out, m, m.text)
                 if (m.state == "stopped") out.add(Item(T_NOTE, m, str(R.string.reply_cut)))
-                out.add(Item(T_REPLY_ACTIONS, m))
+                if (m.inTokens > 0 || m.outTokens > 0) out.add(Item(T_NOTE, m, usageText(m), "usage"))
+                out.add(Item(T_OPTIONS, m))
             }
         }
         return out
@@ -606,6 +746,12 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     inner class MessagesAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var items: List<Item> = emptyList()
 
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemId(position: Int): Long = items[position].key.hashCode().toLong() * 31 + items[position].type
+
         inner class H(v: View) : RecyclerView.ViewHolder(v)
 
         override fun getItemCount() = items.size
@@ -614,7 +760,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val c = parent.context
             val v: View = when (viewType) {
-                T_USER_ACTIONS, T_REPLY_ACTIONS -> Ui.row(c)
+                T_OPTIONS -> Ui.smallButton(c, "") {}
                 T_CODE, T_ERROR -> Ui.vertical(c)
                 else -> Ui.text(c, "")
             }
@@ -693,28 +839,23 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 }
                 T_CODE -> bindCode(v as LinearLayout, it)
                 T_ERROR -> bindError(v as LinearLayout, it)
-                T_USER_ACTIONS -> {
-                    val row = v as LinearLayout
-                    row.removeAllViews()
+                T_OPTIONS -> {
+                    val b = v as MaterialButton
                     val m = it.msg!!
-                    if (m.text.isNotEmpty()) {
-                        row.addView(Ui.smallButton(c, str(R.string.edit_resend)) { editMessage(m) })
-                        row.addView(Ui.smallButton(c, str(R.string.copy)) {
-                            Ui.copy(c, m.text); Ui.announce(input, str(R.string.copied))
-                        })
-                    }
-                }
-                T_REPLY_ACTIONS -> {
-                    val row = v as LinearLayout
-                    row.removeAllViews()
-                    val m = it.msg!!
-                    row.addView(Ui.smallButton(c, str(R.string.copy)) {
-                        Ui.copy(c, m.text); Ui.announce(input, str(R.string.copied))
-                    })
-                    row.addView(Ui.smallButton(c, str(R.string.share)) { Ui.share(c, m.text) })
-                    row.addView(Ui.smallButton(c, str(R.string.more_options)) { replyOptions(m) })
+                    b.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    Ui.setLabel(b, str(if (m.isUser) R.string.message_options else R.string.reply_options))
+                    b.setOnClickListener { messageOptions(m) }
                 }
             }
+            it.msg?.let { m -> if (it.type != T_OPTIONS && it.type != T_STREAM) bindActions(v, m) }
+        }
+
+        /** The message's actions also go into the screen reader's actions menu on every part of the message. */
+        private fun bindActions(v: View, m: Message) {
+            @Suppress("UNCHECKED_CAST")
+            (v.getTag(R.id.tag_actions) as? List<Int>)?.forEach { ViewCompat.removeAccessibilityAction(v, it) }
+            val ids = actionsFor(m).map { a -> ViewCompat.addAccessibilityAction(v, l(a)) { _, _ -> runAction(m, a); true } }
+            v.setTag(R.id.tag_actions, ids)
         }
 
         private fun reset(t: TextView) {
@@ -819,5 +960,4 @@ const val T_NOTE = 8
 const val T_STREAM = 9
 const val T_THINKING = 10
 const val T_ERROR = 11
-const val T_USER_ACTIONS = 12
-const val T_REPLY_ACTIONS = 13
+const val T_OPTIONS = 12

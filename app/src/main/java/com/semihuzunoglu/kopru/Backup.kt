@@ -4,17 +4,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * One file with settings, providers and chats. Keys are only included when the user types a
- * password; they are then encrypted with that password. Attached files are not included.
+ * One file with settings, providers and chats.
+ *
+ * With a password, the whole content (chats, settings and API keys) is encrypted with a key
+ * derived from that password (PBKDF2, AES-256-GCM). There is no fixed key in the app, so the
+ * file cannot be opened without the password. Without a password, the file is plain and holds
+ * no API keys. Attached files are never included.
  */
 object Backup {
+    const val FORMAT = 2
+
     fun create(password: String?): String {
-        val o = JSONObject()
-        o.put("app", "kopru")
-        o.put("format", 1)
-        o.put("created", System.currentTimeMillis())
-        o.put("settings", Prefs.toJson())
-        o.put("providers", Providers.toJson(password))
+        val inner = JSONObject()
+        inner.put("settings", Prefs.toJson())
+        inner.put("providers", Providers.toJson(!password.isNullOrEmpty()))
         val chats = JSONArray()
         ChatStore.all().forEach { c ->
             val j = c.toJson()
@@ -25,27 +28,47 @@ object Backup {
             }
             chats.put(j)
         }
-        o.put("chats", chats)
+        inner.put("chats", chats)
+        val o = JSONObject().put("app", "kopru").put("format", FORMAT).put("created", System.currentTimeMillis())
+            .put("version", BuildConfig.VERSION_NAME)
+        if (password.isNullOrEmpty()) {
+            o.put("encrypted", false)
+            inner.keys().forEach { o.put(it, inner.get(it)) }
+        } else {
+            o.put("encrypted", true)
+            o.put("data", Crypto.encryptWithPassword(inner.toString(), password))
+        }
         return o.toString()
     }
 
-    class Parsed(val json: JSONObject, val hasKeys: Boolean)
+    class Parsed(val json: JSONObject) {
+        val encrypted get() = json.optBoolean("encrypted", false)
+        /** Version 1.0 files: plain chats, keys encrypted separately. */
+        val oldKeys get() = !encrypted && json.optJSONObject("providers")?.has("keys") == true
+        val needsPassword get() = encrypted || oldKeys
+        val tooNew get() = json.optInt("format", 1) > FORMAT
+    }
 
     fun parse(text: String): Parsed? = try {
         val o = JSONObject(text)
-        if (o.optString("app") != "kopru") null
-        else Parsed(o, Providers.backupHasKeys(o.optJSONObject("providers") ?: JSONObject()))
+        if (o.optString("app") != "kopru") null else Parsed(o)
     } catch (e: Exception) {
         null
     }
 
     /** Returns false only when the password is wrong. */
-    fun restore(p: Parsed, password: String?): Boolean {
-        val prov = p.json.optJSONObject("providers") ?: JSONObject()
-        if (!Providers.fromJson(prov, password)) return false
-        p.json.optJSONObject("settings")?.let { Prefs.fromJson(it) }
-        val arr = p.json.optJSONArray("chats") ?: JSONArray()
+    fun restore(p: Parsed, password: String?, merge: Boolean): Boolean {
+        val content: JSONObject = if (p.encrypted) {
+            if (password.isNullOrEmpty()) return false
+            val plain = Crypto.decryptWithPassword(p.json.optString("data"), password) ?: return false
+            try { JSONObject(plain) } catch (e: Exception) { return false }
+        } else p.json
+        val prov = content.optJSONObject("providers") ?: JSONObject()
+        if (!Providers.fromJson(prov, if (p.oldKeys) password else null)) return false
+        content.optJSONObject("settings")?.let { Prefs.fromJson(it) }
+        val arr = content.optJSONArray("chats") ?: JSONArray()
         val chats = (0 until arr.length()).mapNotNull { try { Chat.from(arr.getJSONObject(it)) } catch (e: Exception) { null } }
+        if (!merge) ChatStore.deleteAll()
         ChatStore.replaceAll(chats)
         return true
     }

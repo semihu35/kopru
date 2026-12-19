@@ -137,6 +137,43 @@ object Ui {
         v.announceForAccessibility(Text.spanAuto(cs))
     }
 
+    /**
+     * Reads a long text in one announcement made of several parts, so very long replies are not
+     * cut off and the parts do not interrupt each other. Focus does not move.
+     */
+    fun announceLong(v: View?, text: String) {
+        if (v == null || text.isBlank()) return
+        val am = v.context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+        if (!am.isEnabled) return
+        val lang = Text.detect(text)
+        val parts = chunks(text, 2500)
+        @Suppress("DEPRECATION")
+        val ev = if (Build.VERSION.SDK_INT >= 30) android.view.accessibility.AccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
+        else android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
+        v.onInitializeAccessibilityEvent(ev)
+        ev.text.clear()
+        parts.forEach { ev.text.add(if (lang != null) Text.span(it, lang) else it) }
+        ev.contentDescription = null
+        val parent = v.parent
+        if (parent != null) parent.requestSendAccessibilityEvent(v, ev) else am.sendAccessibilityEvent(ev)
+    }
+
+    /** Splits at paragraph or sentence ends, never in the middle of a word. */
+    fun chunks(text: String, size: Int): List<String> {
+        val out = mutableListOf<String>()
+        var rest = text.trim()
+        while (rest.length > size) {
+            var cut = rest.lastIndexOf("\n\n", size)
+            if (cut < size / 2) cut = rest.lastIndexOf(". ", size).let { if (it > 0) it + 1 else -1 }
+            if (cut < size / 2) cut = rest.lastIndexOf(' ', size)
+            if (cut <= 0) cut = size
+            out.add(rest.substring(0, cut).trim())
+            rest = rest.substring(cut).trim()
+        }
+        if (rest.isNotEmpty()) out.add(rest)
+        return out
+    }
+
     fun toast(c: Context, cs: CharSequence) {
         Toast.makeText(c, Text.span(cs, c = c), Toast.LENGTH_LONG).show()
     }
