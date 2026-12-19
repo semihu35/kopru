@@ -251,7 +251,7 @@ object Generator {
      * chat does not send the same pictures every time. Otherwise the model gets a short note with
      * the file's name. Text files of the newest message are added while they fit.
      */
-    fun buildRequest(chat: Chat, history: List<Message>, ref: ModelRef, p: ProviderDef): ChatRequest {
+    fun buildRequest(chat: Chat, history: List<Message>, ref: ModelRef, p: ProviderDef, mark: Boolean = true): ChatRequest {
         val msgs0 = history.filter { it.state != "error" && (it.text.isNotEmpty() || it.files.isNotEmpty()) }
         val newestUser = msgs0.lastOrNull { it.isUser }
         val userMsgs = msgs0.filter { it.isUser }
@@ -265,15 +265,18 @@ object Generator {
             if (m !== newestUser) used += m.files.filter { it.kind == "text" && it.sent && it.exists() }.sumOf { (it.size / 3.2).toInt() }
             if (m === newestUser || (resend && m === lastWithBinary)) used += m.files.count { binary(it) } * IMAGE_TOKENS
         }
+        // Which text files of the newest message go along. Only a real reply records this on the files.
+        val fits: MutableSet<Attachment> = java.util.Collections.newSetFromMap(java.util.IdentityHashMap())
         newestUser?.files?.filter { it.kind == "text" }?.forEach { f ->
             val cost = (f.size / 3.2).toInt() + 30
-            if (!f.exists()) {
-                f.sent = true
-            } else if (used + cost <= budget) {
-                f.sent = true
-                used += cost
-            } else f.sent = false
+            val ok = !f.exists() || used + cost <= budget
+            if (ok) {
+                fits.add(f)
+                if (f.exists()) used += cost
+            }
+            if (mark) f.sent = ok
         }
+        fun goes(m: Message, f: Attachment) = if (m === newestUser) f in fits else f.sent
         val out = mutableListOf<ReqMsg>()
         msgs0.forEach { m ->
             val role = if (m.isUser) "user" else "assistant"
@@ -283,11 +286,11 @@ object Generator {
             val sendBinary = m === newestUser || (resend && m === lastWithBinary)
             m.files.forEach file@{ f ->
                 if (!f.exists()) {
-                    if (f.kind != "text" || f.sent) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya bu telefonda yok.]")
+                    if (f.kind != "text" || goes(m, f)) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya bu telefonda yok.]")
                     return@file
                 }
                 when (f.kind) {
-                    "text" -> if (f.sent) {
+                    "text" -> if (goes(m, f)) {
                         val content = Attachments.text(f)
                         if (content == null) sb.append("\n\n[Ek: ").append(f.name).append(". Dosya okunamadı.]")
                         else sb.append("\n\n--- ").append(f.name).append(" ---\n```\n").append(content).append("\n```")
@@ -325,7 +328,7 @@ object Generator {
             for (ref in models) {
                 val p = Providers.get(ref.provider) ?: continue
                 try {
-                    val base = buildRequest(chat, history, ref, p).withoutAdvanced()
+                    val base = buildRequest(chat, history, ref, p, mark = false).withoutAdvanced()
                     val ask = "Bu sohbeti, yeni bir sohbette kaldığımız yerden devam edebilmem için ayrıntılı biçimde özetle. " +
                         "Konuşulan konuları, verilen kararları, önemli bilgileri, kod ve dosya adlarını ve yarım kalan işleri yaz. Sadece özeti yaz."
                     val msgs = base.messages.toMutableList()

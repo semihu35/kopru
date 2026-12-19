@@ -1313,7 +1313,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             val m = it.msg!!
             box.addView(makeText(it.text, 16f))
             box.addV(makeButton("Yeniden dene") {
-                if (Generator.runningChat == null && chat.messages.contains(m)) {
+                if (Generator.runningChat == null && chat.messages.lastOrNull() === m) {
                     chat.messages.remove(m)
                     ChatStore.save(chat)
                     startReply()

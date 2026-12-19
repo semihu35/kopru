@@ -196,6 +196,8 @@ object Api {
             // Gemini answers a wrong key with 400 and the reason API_KEY_INVALID.
             body.contains("API_KEY_INVALID") || l.contains("api key not valid") || l.contains("invalid api key") ||
                 l.contains("incorrect api key") || l.contains("invalid x-api-key") -> ErrKind.KEY
+            // A setting named in the error, e.g. "temperature is not supported with this model".
+            (code == 400 || code == 422) && !l.contains("context") && settingNames.any { l.contains(it) } -> ErrKind.PARAM
             l.contains("context") && (l.contains("length") || l.contains("window") || l.contains("exceed")) -> ErrKind.TOO_LONG
             l.contains("too many tokens") || l.contains("maximum number of tokens") || l.contains("prompt is too long") || l.contains("too large") -> ErrKind.TOO_LONG
             code == 413 -> ErrKind.TOO_LONG
@@ -215,6 +217,12 @@ object Api {
         }
         return ApiException(kind, code, if (msg.isNotBlank()) msg else body.take(500))
     }
+
+    /** Names of the advanced settings as services write them in their errors. */
+    private val settingNames = listOf(
+        "temperature", "reasoning_effort", "reasoning effort", "thinking", "budget_tokens", "thinkinglevel", "thinkingbudget",
+        "max_tokens", "max_completion_tokens", "maxoutputtokens"
+    )
 
     /** Words that point to a setting the model does not accept, such as temperature. */
     private val paramWords = listOf(
@@ -368,7 +376,7 @@ object Api {
         val resp = try {
             post("$base/messages", anthropicHeaders(key), body, holder)
         } catch (e: ApiException) {
-            if (e.kind == ErrKind.BAD_REQUEST && e.raw.contains("max_tokens") && maxTokens > 4096 && r.maxTokens == null && budget == 0) {
+            if ((e.kind == ErrKind.BAD_REQUEST || e.kind == ErrKind.PARAM) && e.raw.contains("max_tokens") && maxTokens > 4096 && r.maxTokens == null && budget == 0) {
                 return streamAnthropic(base, key, model, r, sink, holder, 4096)
             }
             throw e
