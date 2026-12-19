@@ -4,7 +4,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.LinearLayout
+import androidx.appcompat.app.AlertDialog
 
 /**
  * Saved instruction profiles. Opened from Settings to manage them, or from a chat to pick one.
@@ -19,64 +21,74 @@ class ProfilesActivity : BaseActivity() {
         fun pickIntent(c: Context, current: String): Intent =
             Intent(c, ProfilesActivity::class.java).putExtra(EXTRA_PICK, true).putExtra(EXTRA_CURRENT, current)
 
-        /** Null when nothing was picked; "" when "no instructions" was picked. */
+        /** Null when nothing was picked; "" when "Talimat yok" was picked. */
         fun result(data: Intent?): String? = data?.getStringExtra(RESULT)
     }
 
-    private lateinit var body: LinearLayout
+    private lateinit var listBox: LinearLayout
+    private lateinit var addButton: View
     private val picking get() = intent.getBooleanExtra(EXTRA_PICK, false)
+    private var shown = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenTitle(if (picking) R.string.instruction_profile else R.string.instruction_profiles)
-        body = scrollPage().second
-        // onResume draws the list, also when coming back from editing.
-    }
-
-    private fun render() {
-        body.removeAllViews()
-        pageHeading(body, if (picking) R.string.instruction_profile else R.string.instruction_profiles)
-        body.addView(Ui.text(this, str(R.string.profiles_intro)))
-        val current = if (picking) intent.getStringExtra(EXTRA_CURRENT) ?: "" else Prefs.defaultProfile
-        val list = Prefs.profiles
-        if (picking) {
-            body.addView(Ui.button(this, mark(str(R.string.no_profile), current.isEmpty())) { pick("") })
-            list.forEach { p -> body.addView(Ui.button(this, mark(p.name, p.id == current)) { pick(p.id) }) }
-            body.addView(Ui.spacer(this))
-            body.addView(Ui.button(this, str(R.string.manage_profiles)) { startActivity(Intent(this, ProfilesActivity::class.java)) })
-            return
-        }
-        if (list.isEmpty()) body.addView(Ui.text(this, str(R.string.no_profiles)))
-        list.forEach { p ->
-            body.addView(Ui.heading(this, if (p.id == current) str(R.string.profile_default_mark, p.name) else p.name, 3))
-            body.addView(Ui.text(this, p.text.take(300), 14f, auto = true))
-            val row = Ui.row(this)
-            row.addView(Ui.smallButton(this, str(R.string.edit)) { edit(p) })
-            row.addView(Ui.smallButton(this, str(if (p.id == current) R.string.unset_default else R.string.set_default)) {
-                Prefs.defaultProfile = if (p.id == current) "" else p.id
-                render()
-                Ui.announce(body, str(if (Prefs.defaultProfile.isEmpty()) R.string.default_profile_cleared else R.string.default_profile_set, p.name))
-            })
-            row.addView(Ui.smallButton(this, str(R.string.delete)) {
-                Ui.confirm(this, str(R.string.delete_profile_q, p.name), null, str(R.string.delete)) {
-                    Prefs.profiles = Prefs.profiles.filter { it.id != p.id }
-                    if (Prefs.defaultProfile == p.id) Prefs.defaultProfile = ""
-                    render()
-                    Ui.announce(body, str(R.string.profile_deleted, p.name))
-                }
-            })
-            body.addView(row)
-        }
-        body.addView(Ui.spacer(this))
-        body.addView(Ui.button(this, str(R.string.add_profile)) { edit(null) })
+        val b = page(if (picking) "Talimat profili seç" else "Talimat profilleri")
+        b.addV(makeText("Profil, modele sohbet boyunca iletilen talimattır. Birden çok profil kaydedip her sohbet için birini seçebilirsiniz. Varsayılan profil yeni sohbetlerde kendiliğinden seçilir.", 15f), 12)
+        listBox = LinearLayout(this)
+        listBox.orientation = LinearLayout.VERTICAL
+        b.addV(listBox, 4)
+        addButton = if (picking) makeButton("Profilleri düzenle") { startActivity(Intent(this, ProfilesActivity::class.java)) }
+        else makeButton("Profil ekle") { edit(null) }
+        b.addV(addButton, 20)
     }
 
     override fun onResume() {
         super.onResume()
-        if (::body.isInitialized) render()
+        // Profiles may have been edited on another screen.
+        val key = Prefs.profiles.toString() + Prefs.defaultProfile
+        if (key != shown) render(null)
     }
 
-    private fun mark(name: String, selected: Boolean) = if (selected) str(R.string.selected_mark, name) else name
+    private fun render(focusId: String?) {
+        shown = Prefs.profiles.toString() + Prefs.defaultProfile
+        listBox.removeAllViews()
+        val list = Prefs.profiles
+        var target: View? = null
+        if (picking) {
+            val current = intent.getStringExtra(EXTRA_CURRENT) ?: ""
+            listBox.addV(makeButton(mark("Talimat yok", current.isEmpty())) { pick("") })
+            list.forEach { p -> listBox.addV(makeButton(mark(p.name, p.id == current)) { pick(p.id) }) }
+            return
+        }
+        val def = Prefs.defaultProfile
+        if (list.isEmpty()) listBox.addV(makeText("Henüz profil yok. Profil olmadan modele hiçbir talimat gönderilmez.", 16f), 8)
+        list.forEach { p ->
+            val h = makeHeading(if (p.id == def) p.name + ", varsayılan" else p.name, 17f)
+            listBox.addV(h, 16)
+            if (p.id == focusId) target = h
+            listBox.addV(makeText(p.text.take(300), 15f), 4)
+            listBox.addV(makeButton("Düzenle") { edit(p) }, 6)
+            listBox.addV(makeButton(if (p.id == def) "Varsayılandan çıkar" else "Varsayılan yap") {
+                Prefs.defaultProfile = if (p.id == def) "" else p.id
+                render(p.id)
+                listBox.announce(if (Prefs.defaultProfile.isEmpty()) "Varsayılan profil kaldırıldı. Yeni sohbetler talimatsız başlar." else p.name + " artık varsayılan profil.")
+            }, 4)
+            listBox.addV(makeButton("Sil") {
+                confirm(p.name + " profili silinsin mi?", null, "Sil") {
+                    val idx = Prefs.profiles.indexOfFirst { it.id == p.id }
+                    Prefs.profiles = Prefs.profiles.filter { it.id != p.id }
+                    if (Prefs.defaultProfile == p.id) Prefs.defaultProfile = ""
+                    val next = Prefs.profiles.getOrNull(idx) ?: Prefs.profiles.getOrNull(idx - 1)
+                    render(next?.id)
+                    if (next == null) focus(addButton)
+                    listBox.announce(p.name + " silindi.")
+                }
+            }, 4)
+        }
+        focus(target)
+    }
+
+    private fun mark(name: String, selected: Boolean) = if (selected) "$name, seçili" else name
 
     private fun pick(id: String) {
         setResult(Activity.RESULT_OK, Intent().putExtra(RESULT, id))
@@ -84,33 +96,32 @@ class ProfilesActivity : BaseActivity() {
     }
 
     private fun edit(p: Profile?) {
-        val name = Ui.input(this, str(R.string.profile_name_hint), false).apply { setText(p?.name ?: "") }
-        val text = Ui.input(this, str(R.string.instructions_hint), true).apply {
-            setText(p?.text ?: "")
-            minLines = 4
-            maxLines = 10
-        }
-        val wrap = Ui.vertical(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(Ui.labelFor(this@ProfilesActivity, str(R.string.profile_name), name))
-            addView(name)
-            addView(Ui.labelFor(this@ProfilesActivity, str(R.string.profile_text), text))
-            addView(text)
-        }
-        val scroll = android.widget.ScrollView(this).apply { addView(wrap) }
-        Ui.dialog(this).setTitle(l(if (p == null) R.string.add_profile else R.string.edit_profile)).setView(scroll)
-            .setPositiveButton(l(R.string.save)) { _, _ ->
+        val name = makeInput("Profilin adı, örneğin Kodlama")
+        name.setText(p?.name ?: "")
+        val text = makeInput("Talimat, örneğin: Kısa ve madde madde yanıt ver.", multiLine = true)
+        text.setText(p?.text ?: "")
+        text.minLines = 4
+        text.maxLines = 10
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.setPadding(dp(20), dp(8), dp(20), 0)
+        wrap.addView(name)
+        wrap.addV(text, 8)
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(wrap)
+        AlertDialog.Builder(this).setTitle(if (p == null) "Profil ekle" else "Profili düzenle").setView(scroll)
+            .setPositiveButton("Kaydet") { _, _ ->
                 val n = name.text.toString().trim()
                 val t = text.text.toString().trim()
                 if (n.isEmpty() || t.isEmpty()) {
-                    Ui.announce(body, str(R.string.profile_incomplete))
+                    say("Profilin adı ve talimatı boş olamaz.")
                     return@setPositiveButton
                 }
-                Prefs.profiles = if (p == null) Prefs.profiles + Profile(name = n, text = t)
-                else Prefs.profiles.map { if (it.id == p.id) it.copy(name = n, text = t) else it }
-                render()
-                Ui.announce(body, str(R.string.profile_saved, n))
+                val saved = p?.copy(name = n, text = t) ?: Profile(name = n, text = t)
+                Prefs.profiles = if (p == null) Prefs.profiles + saved else Prefs.profiles.map { if (it.id == p.id) saved else it }
+                render(saved.id)
+                listBox.announce(n + " kaydedildi.")
             }
-            .setNegativeButton(l(R.string.cancel), null).show()
+            .setNegativeButton("Vazgeç", null).show()
     }
 }

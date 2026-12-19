@@ -4,169 +4,218 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Bundle
 import android.text.InputType
-import android.text.method.LinkMovementMethod
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.recyclerview.widget.RecyclerView
 
-fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
-fun Context.str(id: Int, vararg args: Any): String = if (args.isEmpty()) getString(id) else getString(id, *args)
+fun Context.clr(id: Int): Int = ContextCompat.getColor(this, id)
 
-/** Text with the interface language marked on it. */
-fun Context.l(id: Int, vararg args: Any): CharSequence = Text.span(str(id, *args), c = this)
+/** A size scaled by the text size setting. */
+fun ts(size: Float): Float = size * when (Prefs.textSize) {
+    "large" -> 1.25f
+    "larger" -> 1.5f
+    else -> 1f
+}
 
-object Ui {
-    fun textScale(): Float = when (Prefs.textSize) {
-        "large" -> 1.2f
-        "larger" -> 1.45f
-        else -> 1f
+fun Context.makeText(text: CharSequence, size: Float = 16f): TextView {
+    val t = TextView(this)
+    t.text = text
+    t.textSize = ts(size)
+    t.setTextColor(clr(R.color.text))
+    t.setLineSpacing(0f, 1.15f)
+    return t
+}
+
+fun Context.makeHeading(text: CharSequence, size: Float = 21f): TextView {
+    val t = makeText(text, size)
+    t.setTypeface(null, Typeface.BOLD)
+    ViewCompat.setAccessibilityHeading(t, true)
+    return t
+}
+
+fun Context.makeButton(text: CharSequence, onClick: () -> Unit): Button {
+    val b = Button(this)
+    b.text = text
+    b.isAllCaps = false
+    b.textSize = ts(17f)
+    b.setTextColor(clr(R.color.onAccent))
+    b.minHeight = dp(52)
+    b.minimumHeight = dp(52)
+    val bg = GradientDrawable()
+    bg.cornerRadius = dp(12).toFloat()
+    bg.setColor(clr(R.color.accent))
+    b.background = bg
+    b.setPadding(dp(14), dp(6), dp(14), dp(6))
+    b.setOnClickListener { onClick() }
+    return b
+}
+
+/** A plain multi-line or one-line box. The hint is the box's name for screen readers. */
+fun Context.makeInput(hint: String, multiLine: Boolean = false): EditText {
+    val e = EditText(this)
+    e.id = View.generateViewId()
+    e.inputType = if (multiLine) {
+        InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    } else InputType.TYPE_CLASS_TEXT
+    e.hint = hint
+    e.setTextColor(clr(R.color.text))
+    e.setHintTextColor(clr(R.color.text2))
+    e.textSize = ts(17f)
+    e.minHeight = dp(52)
+    return e
+}
+
+fun LinearLayout.addV(v: View, top: Int = 8) {
+    val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    lp.topMargin = context.dp(top)
+    addView(v, lp)
+}
+
+/** Buttons side by side, sharing the width. */
+fun Context.buttonRow(vararg buttons: Button): LinearLayout {
+    val row = LinearLayout(this)
+    row.orientation = LinearLayout.HORIZONTAL
+    buttons.forEachIndexed { i, b ->
+        val lp = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        if (i > 0) lp.marginStart = dp(6)
+        row.addView(b, lp)
     }
+    return row
+}
 
-    fun vertical(c: Context): LinearLayout = LinearLayout(c).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
+private var lastToast: Toast? = null
 
-    fun row(c: Context): LinearLayout = LinearLayout(c).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
+/** A short message that stays when the screen closes. Screen readers read it. */
+fun say(msg: String) {
+    lastToast?.cancel()
+    val t = Toast.makeText(App.instance, msg, Toast.LENGTH_LONG)
+    lastToast = t
+    t.show()
+}
 
-    /**
-     * Cheaper text layout: no hyphenation and simple line breaking. Hyphenation and the
-     * "high quality" break strategy are the slowest parts of laying out long text on older phones.
-     */
-    fun light(t: TextView) {
-        t.hyphenationFrequency = android.text.Layout.HYPHENATION_FREQUENCY_NONE
-        t.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
-        t.includeFontPadding = true
-    }
+/** Says something without moving the reader's focus. */
+@Suppress("DEPRECATION")
+fun View.announce(msg: CharSequence) {
+    if (msg.isNotEmpty()) announceForAccessibility(msg)
+}
 
-    fun text(c: Context, cs: CharSequence, sizeSp: Float = 16f, auto: Boolean = false): TextView = TextView(c).apply {
-        light(this)
-        text = if (auto) Text.spanAuto(cs) else Text.span(cs, c = c)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * textScale())
-        setTextIsSelectable(false)
-        val p = c.dp(6)
-        setPadding(c.dp(4), p, c.dp(4), p)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    fun heading(c: Context, cs: CharSequence, level: Int = 1, auto: Boolean = false): TextView =
-        text(c, cs, when (level) { 1 -> 24f; 2 -> 21f; 3 -> 19f; else -> 17f }, auto).apply {
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            ViewCompat.setAccessibilityHeading(this, true)
+fun Context.choose(title: String, items: List<String>, pick: (Int) -> Unit) {
+    AlertDialog.Builder(this)
+        .setTitle(title)
+        .setItems(items.toTypedArray()) { d, i ->
+            d.dismiss()
+            pick(i)
         }
+        .setNegativeButton("Vazgeç", null)
+        .show()
+}
 
-    fun button(c: Context, cs: CharSequence, onClick: (View) -> Unit): MaterialButton = MaterialButton(c).apply {
-        light(this)
-        text = Text.span(cs, c = c)
-        isAllCaps = false
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * textScale())
-        minHeight = c.dp(48)
-        setOnClickListener { onClick(it) }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = c.dp(2); bottomMargin = c.dp(2)
+/** A list where the current value is marked. */
+fun Context.chooseOne(title: String, items: List<String>, current: Int, pick: (Int) -> Unit) {
+    AlertDialog.Builder(this)
+        .setTitle(title)
+        .setSingleChoiceItems(items.toTypedArray(), current) { d, i ->
+            d.dismiss()
+            pick(i)
         }
+        .setNegativeButton("Vazgeç", null)
+        .show()
+}
+
+fun Context.confirm(title: String, msg: String?, ok: String, f: () -> Unit) {
+    val b = AlertDialog.Builder(this).setTitle(title)
+    if (msg != null) b.setMessage(msg)
+    b.setPositiveButton(ok) { _, _ -> f() }
+        .setNegativeButton("Vazgeç", null)
+        .show()
+}
+
+fun Context.info(title: String, msg: String) {
+    AlertDialog.Builder(this)
+        .setTitle(title)
+        .setMessage(msg)
+        .setPositiveButton("Tamam", null)
+        .show()
+}
+
+fun Context.promptText(
+    title: String,
+    label: String,
+    initial: String,
+    ok: String,
+    type: Int = InputType.TYPE_CLASS_TEXT,
+    f: (String) -> Unit
+) {
+    val wrap = LinearLayout(this)
+    wrap.orientation = LinearLayout.VERTICAL
+    wrap.setPadding(dp(20), dp(8), dp(20), dp(8))
+    val l = makeText(label, 15f)
+    val e = EditText(this)
+    e.id = View.generateViewId()
+    l.labelFor = e.id
+    e.inputType = type
+    e.setText(initial)
+    e.setSelection(initial.length)
+    e.setTextColor(clr(R.color.text))
+    wrap.addView(l)
+    wrap.addView(e)
+    AlertDialog.Builder(this)
+        .setTitle(title)
+        .setView(wrap)
+        .setPositiveButton(ok) { _, _ -> f(e.text.toString().trim()) }
+        .setNegativeButton("Vazgeç", null)
+        .show()
+}
+
+fun copyText(text: String) {
+    val cm = App.instance.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    cm.setPrimaryClip(ClipData.newPlainText("Köprü", text))
+}
+
+fun Context.shareText(text: String) {
+    val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    try {
+        startActivity(Intent.createChooser(i, "Şununla paylaş"))
+    } catch (e: Exception) {
+        say("Paylaşacak bir uygulama bulunamadı.")
     }
+}
 
-    fun smallButton(c: Context, cs: CharSequence, onClick: (View) -> Unit): MaterialButton =
-        MaterialButton(c, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            light(this)
-            text = Text.span(cs, c = c)
-            isAllCaps = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * textScale())
-            minHeight = c.dp(48)
-            setOnClickListener { onClick(it) }
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginStart = c.dp(2); marginEnd = c.dp(2)
-            }
-        }
-
-    fun setLabel(v: TextView, cs: CharSequence) {
-        v.text = Text.span(cs, c = v.context)
-    }
-
-    /** A multi-line box that keeps keyboard voice typing working. */
-    fun input(c: Context, hint: CharSequence, multiLine: Boolean = true): EditText = EditText(c).apply {
-        light(this)
-        inputType = if (multiLine) {
-            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
-                InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-        } else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        this.hint = Text.span(hint, c = c)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f * textScale())
-        minHeight = c.dp(52)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    /** A field label that screen readers connect to its box. */
-    fun labelFor(c: Context, cs: CharSequence, field: View): TextView = text(c, cs, 15f).apply {
-        if (field.id == View.NO_ID) field.id = View.generateViewId()
-        labelFor = field.id
-    }
-
-    /** Makes links usable only when the text has links, so plain paragraphs are not announced as buttons. */
-    fun links(v: TextView) {
-        val t = v.text
-        val has = t is android.text.Spanned && t.getSpans(0, t.length, android.text.style.URLSpan::class.java).isNotEmpty()
-        if (has) {
-            v.movementMethod = LinkMovementMethod.getInstance()
-        } else {
-            v.movementMethod = null
-            v.isFocusable = false
-            v.isClickable = false
-            v.isLongClickable = false
-        }
-    }
-
-    /** Says something without moving the reader's focus. */
-    fun announce(v: View?, cs: CharSequence) {
-        if (v == null || cs.isEmpty()) return
-        @Suppress("DEPRECATION")
-        v.announceForAccessibility(Text.span(cs, c = v.context))
-    }
-
-    fun announceAuto(v: View?, cs: CharSequence) {
-        if (v == null || cs.isEmpty()) return
-        @Suppress("DEPRECATION")
-        v.announceForAccessibility(Text.spanAuto(cs))
-    }
-
+object Speech {
     /**
      * Reads a long text in one announcement made of several parts, so very long replies are not
      * cut off and the parts do not interrupt each other. Focus does not move.
      */
-    fun announceLong(v: View?, text: String) {
-        if (v == null || text.isBlank()) return
-        val am = v.context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+    fun readLong(v: View, text: String) {
+        if (text.isBlank()) return
+        val am = v.context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
         if (!am.isEnabled) return
-        val lang = Text.detect(text)
-        val parts = chunks(text, 2500)
         @Suppress("DEPRECATION")
-        val ev = if (Build.VERSION.SDK_INT >= 30) android.view.accessibility.AccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
-        else android.view.accessibility.AccessibilityEvent.obtain(android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT)
+        val ev = if (Build.VERSION.SDK_INT >= 30) AccessibilityEvent(AccessibilityEvent.TYPE_ANNOUNCEMENT)
+        else AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
         v.onInitializeAccessibilityEvent(ev)
         ev.text.clear()
-        parts.forEach { ev.text.add(if (lang != null) Text.span(it, lang) else it) }
+        chunks(text, 2500).forEach { ev.text.add(it) }
         ev.contentDescription = null
         val parent = v.parent
         if (parent != null) parent.requestSendAccessibilityEvent(v, ev) else am.sendAccessibilityEvent(ev)
@@ -187,79 +236,109 @@ object Ui {
         if (rest.isNotEmpty()) out.add(rest)
         return out
     }
+}
 
-    fun toast(c: Context, cs: CharSequence) {
-        Toast.makeText(c, Text.span(cs, c = c), Toast.LENGTH_LONG).show()
+/** One line of a list screen: a heading, a plain text or something to press. */
+class Row(
+    val text: String,
+    val heading: Boolean = false,
+    val bold: Boolean = false,
+    val onClick: (() -> Unit)? = null,
+    val actions: (() -> List<Pair<String, () -> Unit>>)? = null,
+)
+
+private const val ACTION_BASE = 0x7F200000
+
+/**
+ * Rows in a RecyclerView. Extra actions of a row are offered in the screen reader's actions menu
+ * and on a long press. They are read only when the reader asks for them, so nothing changes on
+ * screen while the list is used.
+ */
+class RowAdapter : RecyclerView.Adapter<RowAdapter.VH>() {
+    private var items: List<Row> = emptyList()
+
+    class VH(val label: TextView) : RecyclerView.ViewHolder(label)
+
+    @Suppress("NotifyDataSetChanged")
+    fun submit(l: List<Row>) {
+        items = ArrayList(l)
+        notifyDataSetChanged()
     }
 
-    /**
-     * Marks a heading that opens and closes its section. Readers hear the title and
-     * "collapsed" or "expanded" in the interface language.
-     */
-    fun expandable(v: TextView, title: CharSequence, expanded: Boolean) {
-        val c = v.context
-        val state = c.str(if (expanded) R.string.state_expanded else R.string.state_collapsed)
-        v.text = Text.span(title, c = c)
-        if (Build.VERSION.SDK_INT >= 30) {
-            v.contentDescription = null
-            ViewCompat.setStateDescription(v, Text.span(state, c = c))
-        } else {
-            v.contentDescription = Text.span("$title, $state", c = c)
-        }
-        ViewCompat.setAccessibilityHeading(v, true)
-        ViewCompat.setAccessibilityDelegate(v, object : AccessibilityDelegateCompat() {
-            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                super.onInitializeAccessibilityNodeInfo(host, info)
-                info.className = Button::class.java.name
-                info.isHeading = true
-                info.addAction(if (expanded) AccessibilityActionCompat.ACTION_COLLAPSE else AccessibilityActionCompat.ACTION_EXPAND)
+    fun row(i: Int): Row? = items.getOrNull(i)
+
+    override fun getItemCount(): Int = items.size
+
+    override fun onCreateViewHolder(p: ViewGroup, t: Int): VH {
+        val c = p.context
+        val label = c.makeText("", 17f)
+        label.minHeight = c.dp(52)
+        label.gravity = Gravity.CENTER_VERTICAL
+        label.setPadding(c.dp(16), c.dp(10), c.dp(12), c.dp(10))
+        val lp = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(c.dp(8), c.dp(3), c.dp(8), c.dp(3))
+        label.layoutParams = lp
+        ViewCompat.setAccessibilityDelegate(label, object : AccessibilityDelegateCompat() {
+            override fun onInitializeAccessibilityNodeInfo(v: View, info: AccessibilityNodeInfoCompat) {
+                super.onInitializeAccessibilityNodeInfo(v, info)
+                val row = v.tag as? Row ?: return
+                if (row.onClick != null) info.className = Button::class.java.name
+                row.actions?.invoke()?.forEachIndexed { i, a ->
+                    info.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat(ACTION_BASE + i, a.first))
+                }
             }
 
-            override fun performAccessibilityAction(host: View, action: Int, args: android.os.Bundle?): Boolean {
-                if (action == AccessibilityNodeInfo.ACTION_EXPAND || action == AccessibilityNodeInfo.ACTION_COLLAPSE) {
-                    host.performClick()
-                    return true
+            override fun performAccessibilityAction(v: View, action: Int, args: Bundle?): Boolean {
+                val row = v.tag as? Row
+                if (row != null && action >= ACTION_BASE && action < ACTION_BASE + 64) {
+                    row.actions?.invoke()?.getOrNull(action - ACTION_BASE)?.let { it.second(); return true }
                 }
-                return super.performAccessibilityAction(host, action, args)
+                return super.performAccessibilityAction(v, action, args)
             }
         })
+        return VH(label)
     }
 
-    fun dialog(c: Context): MaterialAlertDialogBuilder = MaterialAlertDialogBuilder(c)
-
-    fun items(c: Context, ids: List<Int>): Array<CharSequence> = ids.map { c.l(it) }.toTypedArray()
-
-    fun spans(c: Context, list: List<String>): Array<CharSequence> = list.map { Text.span(it, c = c) }.toTypedArray()
-
-    fun confirm(c: Context, title: CharSequence, message: CharSequence?, yes: CharSequence, onYes: () -> Unit) {
-        val b = dialog(c).setTitle(Text.span(title, c = c))
-        if (message != null) b.setMessage(Text.span(message, c = c))
-        b.setPositiveButton(Text.span(yes, c = c)) { _, _ -> onYes() }
-            .setNegativeButton(c.l(R.string.cancel), null)
-            .show()
-    }
-
-    fun ask(c: Context, title: CharSequence, value: String, hint: CharSequence, ok: CharSequence, onOk: (String) -> Unit): AlertDialog {
-        val box = input(c, hint, false).apply { setText(value); setSelection(value.length) }
-        val wrap = vertical(c).apply { setPadding(c.dp(20), c.dp(8), c.dp(20), 0); addView(box) }
-        return dialog(c).setTitle(Text.span(title, c = c)).setView(wrap)
-            .setPositiveButton(Text.span(ok, c = c)) { _, _ -> onOk(box.text.toString()) }
-            .setNegativeButton(c.l(R.string.cancel), null)
-            .show()
-    }
-
-    fun copy(c: Context, text: String) {
-        val cm = c.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        cm.setPrimaryClip(ClipData.newPlainText(c.str(R.string.app_name), text))
-    }
-
-    fun share(c: Context, text: String) {
-        val i = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        c.startActivity(Intent.createChooser(i, c.l(R.string.share_with)))
-    }
-
-    fun spacer(c: Context, h: Int = 12): View = View(c).apply {
-        layoutParams = LinearLayout.LayoutParams(1, c.dp(h))
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    override fun onBindViewHolder(h: VH, pos: Int) {
+        val r = items[pos]
+        val v = h.label
+        val c = v.context
+        v.tag = r
+        v.text = r.text
+        if (r.heading) {
+            v.textSize = ts(20f)
+            v.setTypeface(null, Typeface.BOLD)
+            v.background = null
+            ViewCompat.setAccessibilityHeading(v, true)
+        } else {
+            v.textSize = ts(17f)
+            v.setTypeface(null, if (r.bold) Typeface.BOLD else Typeface.NORMAL)
+            ViewCompat.setAccessibilityHeading(v, false)
+            if (r.onClick != null) {
+                val card = GradientDrawable()
+                card.cornerRadius = c.dp(12).toFloat()
+                card.setColor(c.clr(R.color.surface))
+                v.background = card
+            } else v.background = null
+        }
+        val oc = r.onClick
+        if (oc != null) {
+            v.setOnClickListener { oc() }
+        } else {
+            v.setOnClickListener(null)
+            v.isClickable = false
+        }
+        v.isFocusable = oc != null
+        val acts = r.actions
+        if (acts != null) {
+            v.setOnLongClickListener {
+                val l = acts()
+                if (l.isNotEmpty()) c.choose(r.text, l.map { it.first }) { l[it].second() }
+                true
+            }
+        } else {
+            v.setOnLongClickListener(null)
+            v.isLongClickable = false
+        }
     }
 }

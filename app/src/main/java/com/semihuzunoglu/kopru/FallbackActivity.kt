@@ -1,52 +1,60 @@
 package com.semihuzunoglu.kopru
 
 import android.os.Bundle
+import android.view.View
 import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 
 /** The order in which other models take over when one does not answer. */
 class FallbackActivity : BaseActivity() {
-    private lateinit var body: LinearLayout
+    private lateinit var listBox: LinearLayout
+    private lateinit var addButton: View
 
     private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         ModelPickerActivity.result(r.data)?.let { ref ->
             val l = Prefs.fallback.toMutableList()
             if (ref !in l) l.add(ref)
             Prefs.fallback = l
-            render()
-            Ui.announce(body, str(R.string.fallback_added, Providers.label(ref), l.indexOf(ref) + 1))
+            val pos = l.indexOf(ref)
+            render(pos)
+            listBox.announce(Providers.label(ref) + " eklendi, sırası " + (pos + 1) + ".")
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenTitle(R.string.fallback_order)
-        body = scrollPage().second
-        render()
+        val b = page("Yedek model sırası")
+        b.addV(makeText("Seçtiğiniz model yanıt vermezse, sınıra takılırsa ya da yoğun olursa sıradaki model devreye girer ve bunu size söyler. Sıra yukarıdan aşağıya doğrudur.", 15f), 12)
+        listBox = LinearLayout(this)
+        listBox.orientation = LinearLayout.VERTICAL
+        b.addV(listBox, 4)
+        addButton = makeButton("Model ekle") { pick.launch(ModelPickerActivity.intent(this, "Model ekle", false)) }
+        b.addV(addButton, 20)
+        render(-1)
     }
 
-    private fun render() {
-        body.removeAllViews()
-        pageHeading(body, R.string.fallback_order)
-        body.addView(Ui.text(this, str(R.string.fallback_intro)))
+    /** Draws the list again; the reader's focus goes to the item at [focusAt], if any. */
+    private fun render(focusAt: Int) {
+        listBox.removeAllViews()
         val list = Prefs.fallback
-        if (list.isEmpty()) body.addView(Ui.text(this, str(R.string.fallback_empty)))
+        if (list.isEmpty()) listBox.addV(makeText("Listede henüz model yok.", 16f), 8)
+        var target: View? = null
         list.forEachIndexed { i, ref ->
-            body.addView(Ui.heading(this, str(R.string.fallback_item, i + 1, Providers.label(ref)), 3))
-            val row = Ui.row(this)
-            if (i > 0) row.addView(Ui.smallButton(this, str(R.string.move_up)) { move(i, i - 1) })
-            if (i < list.size - 1) row.addView(Ui.smallButton(this, str(R.string.move_down)) { move(i, i + 1) })
-            row.addView(Ui.smallButton(this, str(R.string.remove)) {
+            val h = makeHeading("${i + 1}. " + Providers.label(ref), 17f)
+            listBox.addV(h, 14)
+            if (i == focusAt) target = h
+            val buttons = mutableListOf<android.widget.Button>()
+            if (i > 0) buttons.add(makeButton("Yukarı taşı") { move(i, i - 1) })
+            if (i < list.size - 1) buttons.add(makeButton("Aşağı taşı") { move(i, i + 1) })
+            buttons.add(makeButton("Kaldır") {
                 Prefs.fallback = list.filterIndexed { j, _ -> j != i }
-                render()
-                Ui.announce(body, str(R.string.fallback_removed, Providers.label(ref)))
+                render(if (i < list.size - 1) i else i - 1)
+                if (Prefs.fallback.isEmpty()) focus(addButton)
+                listBox.announce(Providers.label(ref) + " listeden kaldırıldı.")
             })
-            body.addView(row)
+            listBox.addV(buttonRow(*buttons.toTypedArray()), 4)
         }
-        body.addView(Ui.spacer(this))
-        body.addView(Ui.button(this, str(R.string.add_model)) {
-            pick.launch(ModelPickerActivity.intent(this, str(R.string.add_model), false))
-        })
+        focus(target)
     }
 
     private fun move(from: Int, to: Int) {
@@ -54,7 +62,7 @@ class FallbackActivity : BaseActivity() {
         val m = l.removeAt(from)
         l.add(to, m)
         Prefs.fallback = l
-        render()
-        Ui.announce(body, str(R.string.fallback_moved, Providers.label(m), to + 1))
+        render(to)
+        listBox.announce(Providers.label(m) + " " + (to + 1) + ". sıraya taşındı.")
     }
 }

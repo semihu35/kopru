@@ -5,30 +5,22 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
-import android.text.InputType
 import android.text.TextWatcher
-import android.view.View
-import android.view.ViewGroup
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
+import androidx.activity.result.contract.ActivityResultContracts
 
-/** First the provider, then its model. The list can be searched and refreshed. */
+/**
+ * Choosing a model: first the provider, then, on its own screen, the provider's models.
+ * The model list can be searched and refreshed, and a model's id can be typed by hand.
+ */
 class ModelPickerActivity : BaseActivity() {
     companion object {
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_ALLOW_NONE = "allow_none"
+        private const val EXTRA_PROVIDER = "provider"
         private const val RESULT = "model"
-        const val NONE = "\u0002none"
+        private const val NONE = "\u0002none"
 
         fun intent(c: Context, title: String, allowNone: Boolean): Intent =
             Intent(c, ModelPickerActivity::class.java).putExtra(EXTRA_TITLE, title).putExtra(EXTRA_ALLOW_NONE, allowNone)
@@ -38,136 +30,136 @@ class ModelPickerActivity : BaseActivity() {
         fun isNone(data: Intent?) = data?.getStringExtra(RESULT) == NONE
     }
 
-    private lateinit var root: LinearLayout
+    private var shownProviders: List<String> = emptyList()
+
+    // The models screen hands its pick back through this screen.
+    private val pickFromProvider = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK && r.data != null) {
+            setResult(Activity.RESULT_OK, r.data)
+            finish()
+        }
+    }
+
+    // Models screen state.
     private var provider: ProviderDef? = null
+    private val adapter = RowAdapter()
     private var models: List<ModelInfo> = emptyList()
-    private var shown: List<ModelInfo> = emptyList()
-    /** Each model with its name and id prepared for searching, made once per list. */
     private var index: List<Pair<ModelInfo, String>> = emptyList()
-    private var indexOf: List<ModelInfo>? = null
-    private var filterJob: Job? = null
-    private lateinit var status: TextView
     private lateinit var search: EditText
-    private lateinit var list: RecyclerView
+    private lateinit var status: TextView
+    private var token = 0
+    private val typed = Runnable { filter(true) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        title = Text.span(intent.getStringExtra(EXTRA_TITLE) ?: str(R.string.choose_model), c = this)
-        root = Ui.vertical(this).apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
-        fit(root)
-        setContentView(root)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (provider != null) showProviders() else finish()
-            }
-        })
-        showProviders()
+        val pid = intent.getStringExtra(EXTRA_PROVIDER)
+        if (pid != null) {
+            val p = Providers.get(pid)
+            if (p == null) { finish(); return }
+            showModels(p)
+        } else showProviders()
     }
 
     override fun onResume() {
         super.onResume()
-        if (provider == null) showProviders()
+        // Coming back from the providers screen: show providers that became ready.
+        if (provider == null && shownProviders != Providers.readyList().map { it.id }) showProviders()
+    }
+
+    override fun onDestroy() {
+        Bg.cancel(typed)
+        super.onDestroy()
     }
 
     private fun showProviders() {
-        provider = null
-        root.removeAllViews()
-        root.addView(Ui.heading(this, str(R.string.choose_provider), 1))
+        val b = page(intent.getStringExtra(EXTRA_TITLE) ?: "Model seç")
+        b.addV(makeHeading("Sağlayıcı seçin"), 16)
         val ready = Providers.readyList()
-        val scroll = android.widget.ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        val body = Ui.vertical(this)
-        scroll.addView(body)
-        if (ready.isEmpty()) {
-            body.addView(Ui.text(this, str(R.string.no_ready_providers)))
-        }
-        ready.forEach { p -> body.addView(Ui.button(this, p.name) { showModels(p) }) }
-        if (intent.getBooleanExtra(EXTRA_ALLOW_NONE, false)) {
-            body.addView(Ui.button(this, str(R.string.no_separate_model)) {
-                setResult(Activity.RESULT_OK, Intent().putExtra(RESULT, NONE))
-                finish()
+        shownProviders = ready.map { it.id }
+        if (ready.isEmpty()) b.addV(makeText("Henüz anahtarı girilmiş bir sağlayıcı yok.", 16f))
+        ready.forEach { p ->
+            b.addV(makeButton(p.name) {
+                pickFromProvider.launch(Intent(this, ModelPickerActivity::class.java).putExtra(EXTRA_PROVIDER, p.id))
             })
         }
-        body.addView(Ui.button(this, str(R.string.open_providers)) { startActivity(Intent(this, ProvidersActivity::class.java)) })
-        root.addView(scroll)
+        if (intent.getBooleanExtra(EXTRA_ALLOW_NONE, false)) {
+            b.addV(makeButton("Ayrı model kullanma") {
+                setResult(Activity.RESULT_OK, Intent().putExtra(RESULT, NONE))
+                finish()
+            }, 16)
+        }
+        b.addV(makeButton("Sağlayıcıları aç") { startActivity(Intent(this, ProvidersActivity::class.java)) }, 16)
     }
 
     private fun showModels(p: ProviderDef) {
         provider = p
-        root.removeAllViews()
-        root.addView(Ui.heading(this, str(R.string.models_of, p.name), 1))
-        search = Ui.input(this, str(R.string.search_models), false).apply { inputType = InputType.TYPE_CLASS_TEXT }
-        root.addView(Ui.labelFor(this, str(R.string.search_models_label), search))
-        root.addView(search)
-        val r = Ui.row(this)
-        r.addView(Ui.smallButton(this, str(R.string.refresh_models)) { load(p) })
-        r.addView(Ui.smallButton(this, str(R.string.type_model)) { typeModel(p) })
-        root.addView(r)
-        status = Ui.text(this, "")
-        root.addView(status)
-        list = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@ModelPickerActivity)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            adapter = ModelsAdapter()
-        }
-        root.addView(list)
+        listPage(p.name + " modelleri", adapter)
+        search = makeInput("Modellerde arayın, örneğin free")
+        box.addV(search, 8)
+        box.addV(buttonRow(makeButton("Modelleri yenile") { load(p) }, makeButton("Model adını elle yaz") { typeModel(p) }), 6)
+        status = makeText("Modeller yükleniyor.", 15f)
+        box.addV(status, 6)
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun afterTextChanged(s: Editable?) { filter(true) }
+            override fun afterTextChanged(s: Editable?) {
+                Bg.cancel(typed)
+                Bg.later(250, typed)
+            }
         })
-        Ui.setLabel(status, str(R.string.loading_models))
-        lifecycleScope.launch {
-            val saved = withContext(Dispatchers.Default) { Providers.models(p) }
-            if (provider != p) return@launch
-            models = saved
-            if (models.isEmpty()) load(p) else filter(false)
+        Bg.run {
+            val saved = Providers.models(p)
+            Bg.ui {
+                if (isDestroyed) return@ui
+                setModels(saved)
+                if (saved.isEmpty()) load(p) else filter(false)
+            }
         }
+    }
+
+    private fun setModels(list: List<ModelInfo>) {
+        models = list
+        index = list.map { it to (Text.fold(it.name) + "\n" + Text.fold(it.id)) }
     }
 
     private fun load(p: ProviderDef) {
-        Ui.setLabel(status, str(R.string.loading_models))
-        Ui.announce(status, str(R.string.loading_models))
+        status.text = "Modeller yükleniyor."
+        status.announce("Modeller yükleniyor.")
         Generator.testProvider(p) { list, err ->
-            if (provider != p) return@testProvider
+            if (isDestroyed) return@testProvider
             if (list != null) {
-                models = list
-                filter(announce = true, wait = false)
+                setModels(list)
+                filter(true)
             } else {
-                val msg = str(R.string.models_failed, Errors.message(err!!))
-                Ui.setLabel(status, msg)
-                Ui.announce(status, msg)
+                val msg = "Modeller alınamadı. " + Errors.message(err!!)
+                status.text = msg
+                status.announce(msg)
             }
         }
     }
 
-    /** Searching runs in the background and waits for a short pause in typing; OpenRouter alone lists hundreds of models. */
-    private fun filter(announce: Boolean, wait: Boolean = announce) {
-        filterJob?.cancel()
-        val q = Text.fold(search.text.toString())
+    /** OpenRouter alone lists hundreds of models, so searching runs in the background. */
+    private fun filter(announce: Boolean) {
+        val q = Text.fold(search.text.toString().trim())
         val all = models
-        filterJob = lifecycleScope.launch {
-            if (wait) delay(200)
-            val found = withContext(Dispatchers.Default) {
-                if (indexOf !== all) {
-                    index = all.map { it to (Text.fold(it.name) + "\n" + Text.fold(it.id)) }
-                    indexOf = all
-                }
-                if (q.isBlank()) all else index.filter { it.second.contains(q) }.map { it.first }
+        val idx = index
+        val t = ++token
+        Bg.run {
+            val found = if (q.isEmpty()) all else idx.filter { it.second.contains(q) }.map { it.first }
+            Bg.ui {
+                if (t != token || isDestroyed) return@ui
+                val p = provider ?: return@ui
+                adapter.submit(found.map { m -> Row(describe(m), onClick = { pick(ModelRef(p.id, m.id)) }) })
+                val msg = if (all.isEmpty()) "Model listesi boş. Modelleri yenileyin ya da model adını elle yazın." else "${found.size} model"
+                status.text = msg
+                if (announce) status.announce(msg)
             }
-            shown = found
-            @Suppress("NotifyDataSetChanged")
-            list.adapter?.notifyDataSetChanged()
-            val msg = if (all.isEmpty()) str(R.string.no_models) else resources.getQuantityString(R.plurals.models_count, found.size, found.size)
-            Ui.setLabel(status, msg)
-            if (announce) Ui.announce(status, msg)
         }
     }
 
     private fun typeModel(p: ProviderDef) {
-        Ui.ask(this, str(R.string.type_model), "", str(R.string.model_id_hint), str(R.string.choose)) {
-            if (it.isNotBlank()) pick(ModelRef(p.id, it.trim()))
+        promptText("Model adını elle yaz", "Model adı", "", "Seç") {
+            if (it.isNotBlank()) pick(ModelRef(p.id, it))
         }
     }
 
@@ -179,31 +171,9 @@ class ModelPickerActivity : BaseActivity() {
     private fun describe(m: ModelInfo): String {
         val parts = mutableListOf(m.name)
         if (m.name != m.id) parts.add(m.id)
-        if (m.context > 0) parts.add(str(R.string.context_size, m.context / 1000))
-        if (m.vision == true) parts.add(str(R.string.reads_images))
+        if (m.context > 0) parts.add("bağlam ${m.context / 1000} bin token")
+        if (m.vision == true) parts.add("resim okur")
+        if (m.priceIn == 0.0 && m.priceOut == 0.0 || m.id.endsWith(":free")) parts.add("ücretsiz")
         return parts.joinToString(", ")
-    }
-
-    inner class ModelsAdapter : RecyclerView.Adapter<ModelsAdapter.H>() {
-        inner class H(val t: TextView) : RecyclerView.ViewHolder(t)
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): H {
-            val t = Ui.text(parent.context, "").apply {
-                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                minHeight = parent.context.dp(48)
-                isClickable = true
-                isFocusable = true
-                setBackgroundResource(android.R.drawable.list_selector_background)
-            }
-            return H(t)
-        }
-
-        override fun getItemCount() = shown.size
-
-        override fun onBindViewHolder(h: H, position: Int) {
-            val m = shown[position]
-            Ui.setLabel(h.t, describe(m))
-            h.t.setOnClickListener { provider?.let { p -> pick(ModelRef(p.id, m.id)) } }
-        }
     }
 }

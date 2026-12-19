@@ -2,44 +2,53 @@ package com.semihuzunoglu.kopru
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Button
 
 /** All providers with their state. Opening one shows its address and key. */
 class ProvidersActivity : BaseActivity() {
-    private lateinit var adapter: RowsAdapter
+    private val buttons = LinkedHashMap<String, Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenTitle(R.string.providers)
-        adapter = rowsPage()
+        build()
     }
 
     override fun onResume() {
         super.onResume()
-        render()
+        // A custom provider may have been added or deleted meanwhile.
+        if (buttons.keys.toList() != Providers.all().map { it.id }) build() else refresh()
     }
 
-    private fun open(id: String) {
-        startActivity(Intent(this, ProviderActivity::class.java).putExtra(ProviderActivity.EXTRA_ID, id))
+    private fun build() {
+        val b = page("Sağlayıcılar")
+        b.addV(makeText("Kullanmak istediğiniz sağlayıcıyı açın, adresini ve API anahtarınızı girin. Anahtarlar telefonda şifreli olarak saklanır. Ücretsiz başlamak isterseniz Yardım'daki Başlarken bölümüne bakın.", 15f), 12)
+        buttons.clear()
+        Providers.all().forEach { p ->
+            val btn = makeButton("") {
+                startActivity(Intent(this, ProviderActivity::class.java).putExtra(ProviderActivity.EXTRA_ID, p.id))
+            }
+            buttons[p.id] = btn
+            b.addV(btn)
+        }
+        b.addV(makeButton("Özel sağlayıcı ekle") {
+            promptText("Özel sağlayıcı ekle", "Sağlayıcının adı", "", "Ekle") { name ->
+                if (name.isNotBlank()) {
+                    val p = Providers.addCustom(name)
+                    startActivity(Intent(this, ProviderActivity::class.java).putExtra(ProviderActivity.EXTRA_ID, p.id))
+                }
+            }
+        }, 16)
+        refresh()
     }
 
-    private fun render() {
-        val rows = mutableListOf(
-            Row.heading("title", l(R.string.providers), 1),
-            Row.text("intro", l(R.string.providers_intro)),
-        )
+    private fun refresh() {
         Providers.all().forEach { p ->
             val state = when {
-                Providers.ready(p) -> str(R.string.state_ready)
-                Providers.url(p).isEmpty() -> str(R.string.state_no_address)
-                else -> str(R.string.state_no_key)
+                Providers.ready(p) -> "hazır"
+                Providers.url(p).isEmpty() -> "adres girilmedi"
+                else -> "anahtar girilmedi"
             }
-            rows.add(Row.button("p:${p.id}", t(str(R.string.provider_with_state, p.name, state))) { open(p.id) })
+            buttons[p.id]?.text = p.name + ", " + state
         }
-        rows.add(Row.button("add", l(R.string.add_custom)) {
-            Ui.ask(this, str(R.string.add_custom), "", str(R.string.custom_name_hint), str(R.string.add)) { name ->
-                if (name.isNotBlank()) open(Providers.addCustom(name.trim()).id)
-            }
-        })
-        adapter.submitList(rows)
     }
 }

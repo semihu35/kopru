@@ -3,21 +3,16 @@ package com.semihuzunoglu.kopru
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
-import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.appcompat.app.AlertDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Creating and restoring the backup file. Encryption and file work run in the background. */
+/** Making and restoring the backup file. Encryption and file work run in the background. */
 class BackupActivity : BaseActivity() {
-    private lateinit var adapter: RowsAdapter
     private var backupText = ""
     private var busy = false
 
@@ -26,119 +21,136 @@ class BackupActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenTitle(R.string.backup_and_restore)
-        adapter = rowsPage()
-        adapter.submitList(
-            listOf(
-                Row.heading("title", l(R.string.backup_and_restore), 1),
-                Row.text("note", l(R.string.backup_note)),
-                Row.button("create", l(R.string.create_backup)) { askPassword() },
-                Row.button("restore", l(R.string.restore_backup)) {
-                    openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
-                },
-            )
-        )
+        val b = page("Yedekle ve geri yükle")
+        b.addV(makeText("Yedek dosyası ayarları, talimat profillerini, sağlayıcı adreslerini ve sohbetleri içerir. Sohbetlere eklenen dosyaların kendisi yedeğe girmez; geri yüklenen sohbetlerde bu dosyaların adı görünür ama içeriği gönderilemez.", 15f), 12)
+        b.addV(makeButton("Yedek dosyası oluştur") { askPassword() }, 12)
+        b.addV(makeButton("Yedekten geri yükle") {
+            try {
+                openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*"))
+            } catch (e: Exception) {
+                say("Dosya seçme ekranı açılamadı.")
+            }
+        })
     }
 
-    private fun root(): View = window.decorView
-
-    private fun passwordBox(note: Int): Pair<android.widget.EditText, View> {
-        val box = Ui.input(this, str(R.string.backup_password_hint), false).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        }
-        val wrap = Ui.vertical(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(Ui.text(this@BackupActivity, str(note), 14f))
-            addView(Ui.labelFor(this@BackupActivity, str(R.string.backup_password), box))
-            addView(box)
-        }
+    private fun passwordBox(note: String): Pair<EditText, LinearLayout> {
+        val box = makeInput("Parola")
+        box.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.setPadding(dp(20), dp(8), dp(20), 0)
+        wrap.addView(makeText(note, 15f))
+        wrap.addV(box, 8)
         return box to wrap
     }
 
     private fun askPassword() {
         if (busy) return
-        val (box, wrap) = passwordBox(R.string.backup_password_note)
-        Ui.dialog(this).setTitle(l(R.string.create_backup)).setView(wrap)
-            .setPositiveButton(l(R.string.continue_)) { _, _ ->
+        val (box, wrap) = passwordBox(
+            "Bir parola yazarsanız yedeğin tamamı, API anahtarlarınızla birlikte bu parolayla şifrelenir ve parola olmadan açılamaz. " +
+                "Parolayı unutursanız yedek açılamaz. Boş bırakırsanız yedek şifresiz olur ve API anahtarları yedeğe girmez."
+        )
+        AlertDialog.Builder(this).setTitle("Yedek dosyası oluştur").setView(wrap)
+            .setPositiveButton("Devam et") { _, _ ->
                 val pw = box.text.toString()
                 busy = true
-                Ui.announce(root(), str(R.string.preparing_backup))
-                lifecycleScope.launch {
-                    backupText = withContext(Dispatchers.IO) { Backup.create(pw.ifEmpty { null }) }
-                    busy = false
-                    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                    saveBackup.launch(if (Text.uiLang(this@BackupActivity) == "en") "kopru-backup-$date.json" else "kopru-yedek-$date.json")
+                say("Yedek hazırlanıyor.")
+                val snapshot = Backup.snapshot()
+                Bg.run {
+                    val text = try { Backup.create(pw.ifEmpty { null }, snapshot) } catch (e: Exception) { null }
+                    Bg.ui {
+                        busy = false
+                        if (isDestroyed) return@ui
+                        if (text == null) {
+                            info("Yedek", "Yedek hazırlanamadı.")
+                            return@ui
+                        }
+                        backupText = text
+                        val date = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(Date())
+                        saveBackup.launch("kopru-yedek-$date.json")
+                    }
                 }
             }
-            .setNegativeButton(l(R.string.cancel), null).show()
+            .setNegativeButton("Vazgeç", null).show()
     }
 
     private fun writeBackup(uri: Uri) {
         val text = backupText
         backupText = ""
-        lifecycleScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                try {
-                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-                    true
-                } catch (e: Exception) { false }
+        Bg.run {
+            val ok = try {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+            } catch (e: Exception) {
+                false
             }
-            if (ok) Ui.announce(root(), str(R.string.backup_saved)) else Ui.toast(this@BackupActivity, str(R.string.file_not_saved))
+            Bg.ui { say(if (ok) "Yedek dosyası kaydedildi." else "Dosya kaydedilemedi.") }
         }
     }
 
     private fun readBackup(uri: Uri) {
-        lifecycleScope.launch {
-            val parsed = withContext(Dispatchers.IO) {
-                val text = try { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
-                text?.let { Backup.parse(it) }
+        Bg.run {
+            val text = try { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (e: Exception) { null }
+            val parsed = text?.let { Backup.parse(it) }
+            Bg.ui {
+                if (isDestroyed) return@ui
+                if (parsed == null || parsed.tooNew) {
+                    info(
+                        "Yedekten geri yükle",
+                        if (parsed == null) "Bu dosya bir Köprü yedeği değil ya da bozuk."
+                        else "Bu yedek Köprü'nün daha yeni bir sürümüyle oluşturulmuş. Önce uygulamayı güncelleyin."
+                    )
+                    return@ui
+                }
+                if (!parsed.needsPassword) {
+                    chooseMode(parsed, null)
+                    return@ui
+                }
+                val (box, wrap) = passwordBox(
+                    if (parsed.encrypted) "Bu yedek parolayla şifrelenmiş. Yedeği oluştururken yazdığınız parolayı girin."
+                    else "Bu eski yedekte şifreli API anahtarları var. Yedeği oluştururken yazdığınız parolayı girin. Boş bırakırsanız anahtarlar dışındaki her şey geri yüklenir."
+                )
+                AlertDialog.Builder(this).setTitle("Yedekten geri yükle").setView(wrap)
+                    .setPositiveButton("Devam et") { _, _ -> chooseMode(parsed, box.text.toString()) }
+                    .setNegativeButton("Vazgeç", null).show()
             }
-            if (parsed == null || parsed.tooNew) {
-                Ui.dialog(this@BackupActivity).setTitle(l(R.string.restore_backup))
-                    .setMessage(l(if (parsed == null) R.string.backup_invalid else R.string.backup_too_new))
-                    .setPositiveButton(l(R.string.close), null).show()
-                return@launch
-            }
-            if (!parsed.needsPassword) {
-                chooseMode(parsed, null)
-                return@launch
-            }
-            val (box, wrap) = passwordBox(if (parsed.encrypted) R.string.restore_password_needed else R.string.restore_password_note)
-            Ui.dialog(this@BackupActivity).setTitle(l(R.string.restore_backup)).setView(wrap)
-                .setPositiveButton(l(R.string.continue_)) { _, _ -> chooseMode(parsed, box.text.toString()) }
-                .setNegativeButton(l(R.string.cancel), null).show()
         }
     }
 
-    /** Merge keeps the chats on this phone; replace removes them first. */
+    /** Merge keeps what is on the phone and adds what is missing; replace takes the backup as it is. */
     private fun chooseMode(parsed: Backup.Parsed, pw: String?) {
-        val items = listOf(R.string.restore_merge, R.string.restore_replace)
-        Ui.dialog(this).setTitle(l(R.string.restore_how))
-            .setItems(Ui.items(this, items)) { _, w ->
-                if (items[w] == R.string.restore_replace) {
-                    Ui.confirm(this, str(R.string.restore_replace_q), str(R.string.cannot_undo), str(R.string.restore)) { restore(parsed, pw, false) }
-                } else restore(parsed, pw, true)
-            }
-            .setNegativeButton(l(R.string.cancel), null).show()
+        val items = listOf(
+            "Birleştir: telefondaki sohbetler ve ayarlar kalır, yedekteki sohbetler ve eksik olanlar eklenir",
+            "Değiştir: telefondaki sohbetler silinir, yedekteki sohbetler ve ayarlar yüklenir"
+        )
+        choose("Yedek nasıl geri yüklensin?", items) { w ->
+            if (w == 1) {
+                confirm("Telefondaki bütün sohbetler silinip yedektekiler yüklensin mi?", "Bu işlem geri alınamaz.", "Geri yükle") { restore(parsed, pw, false) }
+            } else restore(parsed, pw, true)
+        }
     }
 
     private fun restore(parsed: Backup.Parsed, pw: String?, merge: Boolean) {
         if (busy) return
         busy = true
-        Ui.announce(root(), str(R.string.restoring))
-        lifecycleScope.launch {
-            val ok = withContext(Dispatchers.IO) { Backup.restore(parsed, pw, merge) }
-            busy = false
-            if (!ok) {
-                Ui.dialog(this@BackupActivity).setTitle(l(R.string.restore_backup)).setMessage(l(R.string.wrong_password))
-                    .setPositiveButton(l(R.string.close), null).show()
-                return@launch
-            }
-            App.applyTheme()
-            Ui.toast(this@BackupActivity, str(R.string.backup_restored))
-            val lang = Prefs.language
-            if (lang.isNotEmpty() && lang != resources.configuration.locales[0].language) {
-                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang))
+        say("Yedek geri yükleniyor.")
+        Bg.run {
+            val content = Backup.open(parsed, pw)
+            val ok = content != null && Backup.applySettings(parsed, content, pw, merge)
+            // Merging keeps the phone's own copy of a chat that is in both places.
+            val chats = if (ok) Backup.chats(content!!).filter { !merge || ChatStore.get(it.id) == null } else emptyList()
+            Bg.ui {
+                busy = false
+                if (!ok) {
+                    info("Yedekten geri yükle", "Parola yanlış. Hiçbir şey değiştirilmedi.")
+                    return@ui
+                }
+                if (!merge) {
+                    if (Generator.runningChat != null) Generator.stop()
+                    ChatStore.deleteAll()
+                }
+                ChatStore.putAll(chats)
+                App.applyTheme()
+                say("Yedek geri yüklendi.")
             }
         }
     }

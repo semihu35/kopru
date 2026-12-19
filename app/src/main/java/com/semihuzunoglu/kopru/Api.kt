@@ -15,11 +15,14 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
-enum class ErrKind { NO_INTERNET, NO_ADDRESS, INSECURE, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, TIMEOUT, BLOCKED, TERMS, CANCELED, UNKNOWN }
+enum class ErrKind { NO_INTERNET, NO_ADDRESS, INSECURE, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, PARAM, TIMEOUT, BLOCKED, TERMS, CANCELED, UNKNOWN }
 
 class ApiException(val kind: ErrKind, val code: Int = 0, val raw: String = "") : Exception(raw) {
     /** Errors where trying another model makes sense. */
-    val canFallback get() = kind in setOf(ErrKind.KEY, ErrKind.BALANCE, ErrKind.NOT_FOUND, ErrKind.LIMIT, ErrKind.BUSY, ErrKind.TIMEOUT, ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST, ErrKind.TERMS)
+    val canFallback get() = kind in setOf(
+        ErrKind.KEY, ErrKind.BALANCE, ErrKind.NOT_FOUND, ErrKind.LIMIT, ErrKind.BUSY, ErrKind.TIMEOUT,
+        ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST, ErrKind.PARAM, ErrKind.TERMS
+    )
 }
 
 class Img(val mime: String, val base64: String)
@@ -34,7 +37,12 @@ class ChatRequest(
     val maxTokens: Int? = null,
     /** "", "low", "medium", "high" */
     val reasoning: String = "",
-)
+) {
+    /** True when one of the advanced settings is in the request. */
+    val hasAdvanced get() = temperature != null || maxTokens != null || reasoning.isNotEmpty()
+
+    fun withoutAdvanced() = ChatRequest(system, messages, webSearch)
+}
 
 /** Receives a reply piece by piece. */
 interface StreamSink {
@@ -185,6 +193,9 @@ object Api {
         val l = msg.lowercase()
         val kind = when {
             code == 403 && (body.contains("terms_not_accepted", true) || l.contains("terms")) -> ErrKind.TERMS
+            // Gemini answers a wrong key with 400 and the reason API_KEY_INVALID.
+            body.contains("API_KEY_INVALID") || l.contains("api key not valid") || l.contains("invalid api key") ||
+                l.contains("incorrect api key") || l.contains("invalid x-api-key") -> ErrKind.KEY
             l.contains("context") && (l.contains("length") || l.contains("window") || l.contains("exceed")) -> ErrKind.TOO_LONG
             l.contains("too many tokens") || l.contains("maximum number of tokens") || l.contains("prompt is too long") || l.contains("too large") -> ErrKind.TOO_LONG
             code == 413 -> ErrKind.TOO_LONG
@@ -198,11 +209,18 @@ object Api {
             l.contains("image") || l.contains("vision") || l.contains("multimodal") || l.contains("modality") -> ErrKind.IMAGE
             l.contains("model") && (l.contains("not found") || l.contains("does not exist") || l.contains("invalid model") || l.contains("not available")) -> ErrKind.NOT_FOUND
             l.contains("safety") || l.contains("blocked") -> ErrKind.BLOCKED
+            (code == 400 || code == 422) && paramWords.any { l.contains(it) } -> ErrKind.PARAM
             code == 400 || code == 422 -> ErrKind.BAD_REQUEST
             else -> ErrKind.UNKNOWN
         }
         return ApiException(kind, code, if (msg.isNotBlank()) msg else body.take(500))
     }
+
+    /** Words that point to a setting the model does not accept, such as temperature. */
+    private val paramWords = listOf(
+        "temperature", "reasoning", "thinking", "max_tokens", "max_completion_tokens", "maxoutputtokens",
+        "unsupported parameter", "unsupported value", "not supported", "unrecognized", "unknown parameter", "extra inputs"
+    )
 
     private fun extractMessage(body: String): String = try {
         val o = JSONObject(body)
@@ -397,7 +415,11 @@ object Api {
         r.maxTokens?.let { gen.put("maxOutputTokens", it) }
         if (model.startsWith("gemini-2.5") || model.startsWith("gemini-3")) {
             val tc = JSONObject().put("includeThoughts", true)
-            when (r.reasoning) { "low" -> 1024; "medium" -> 8192; "high" -> 24576; else -> null }?.let { tc.put("thinkingBudget", it) }
+            if (model.startsWith("gemini-3")) {
+                when (r.reasoning) { "low" -> "low"; "medium", "high" -> "high"; else -> null }?.let { tc.put("thinkingLevel", it) }
+            } else {
+                when (r.reasoning) { "low" -> 1024; "medium" -> 8192; "high" -> 24576; else -> null }?.let { tc.put("thinkingBudget", it) }
+            }
             gen.put("thinkingConfig", tc)
         }
         if (gen.length() > 0) body.put("generationConfig", gen)

@@ -9,18 +9,21 @@ import org.json.JSONObject
  * With a password, the whole content (chats, settings and API keys) is encrypted with a key
  * derived from that password (PBKDF2, AES-256-GCM). There is no fixed key in the app, so the
  * file cannot be opened without the password. Without a password, the file is plain and holds
- * no API keys. Attached files are never included.
+ * no API keys. Attached files are never included; restored chats name them as missing.
  */
 object Backup {
     const val FORMAT = 2
 
-    fun create(password: String?): String {
+    /** The chats as they are now. Call on the main thread, where chats change. */
+    fun snapshot(): List<JSONObject> = ChatStore.all().map { it.toJson() }
+
+    /** Builds the file from [snapshot]. Encryption is slow, so this runs in the background. */
+    fun create(password: String?, snapshot: List<JSONObject>): String {
         val inner = JSONObject()
         inner.put("settings", Prefs.toJson())
         inner.put("providers", Providers.toJson(!password.isNullOrEmpty()))
         val chats = JSONArray()
-        ChatStore.all().forEach { c ->
-            val j = c.toJson()
+        snapshot.forEach { j ->
             val msgs = j.optJSONArray("messages") ?: JSONArray()
             for (i in 0 until msgs.length()) {
                 val files = msgs.getJSONObject(i).optJSONArray("files") ?: continue
@@ -56,20 +59,31 @@ object Backup {
         null
     }
 
-    /** Returns false only when the password is wrong. */
-    fun restore(p: Parsed, password: String?, merge: Boolean): Boolean {
-        val content: JSONObject = if (p.encrypted) {
-            if (password.isNullOrEmpty()) return false
-            val plain = Crypto.decryptWithPassword(p.json.optString("data"), password) ?: return false
-            try { JSONObject(plain) } catch (e: Exception) { return false }
-        } else p.json
+    /**
+     * Opens the file and reads its chats. Runs in the background. Returns null only when the
+     * password is wrong. Nothing on the phone changes here; [apply] does that.
+     */
+    fun open(p: Parsed, password: String?): JSONObject? {
+        if (!p.encrypted) return p.json
+        if (password.isNullOrEmpty()) return null
+        val plain = Crypto.decryptWithPassword(p.json.optString("data"), password) ?: return null
+        return try { JSONObject(plain) } catch (e: Exception) { null }
+    }
+
+    /**
+     * Writes the backup's settings and providers. With [merge], what the phone already has stays
+     * and only missing things are added. Runs in the background. Returns false when the password
+     * of an old backup does not open its keys.
+     */
+    fun applySettings(p: Parsed, content: JSONObject, password: String?, merge: Boolean): Boolean {
         val prov = content.optJSONObject("providers") ?: JSONObject()
-        if (!Providers.fromJson(prov, if (p.oldKeys) password else null)) return false
-        content.optJSONObject("settings")?.let { Prefs.fromJson(it) }
-        val arr = content.optJSONArray("chats") ?: JSONArray()
-        val chats = (0 until arr.length()).mapNotNull { try { Chat.from(arr.getJSONObject(it)) } catch (e: Exception) { null } }
-        if (!merge) ChatStore.deleteAll()
-        ChatStore.replaceAll(chats)
+        if (!Providers.fromJson(prov, if (p.oldKeys) password else null, merge)) return false
+        content.optJSONObject("settings")?.let { Prefs.fromJson(it, merge) }
         return true
+    }
+
+    fun chats(content: JSONObject): List<Chat> {
+        val arr = content.optJSONArray("chats") ?: JSONArray()
+        return (0 until arr.length()).mapNotNull { try { Chat.from(arr.getJSONObject(it)) } catch (e: Exception) { null } }
     }
 }

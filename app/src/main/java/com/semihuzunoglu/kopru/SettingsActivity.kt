@@ -1,226 +1,219 @@
 package com.semihuzunoglu.kopru
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
+import android.widget.Button
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.SwitchCompat
 
 /**
- * Settings as a list of rows. Choices with several options open a single-choice window, so the
- * page stays short and every option is read with its state.
+ * Settings on one page. A button shows its current value; choosing a new value changes only
+ * that button's text, so the screen reader's focus stays where it was.
  */
 class SettingsActivity : BaseActivity() {
-    private lateinit var adapter: RowsAdapter
-    private var advancedOpen = false
+    private lateinit var defaultBtn: Button
+    private lateinit var visionBtn: Button
+    private lateinit var profileBtn: Button
+    private lateinit var notifySwitch: SwitchCompat
 
     private val pickDefault = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         ModelPickerActivity.result(r.data)?.let {
             Prefs.defaultModel = it
-            render()
-            Ui.announce(window.decorView, str(R.string.model_selected, Providers.label(it)))
+            showModels()
+            defaultBtn.announce("Varsayılan model: " + Providers.label(it))
         }
     }
 
     private val pickVision = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         if (ModelPickerActivity.isNone(r.data)) {
             Prefs.visionModel = null
-            render()
-            Ui.announce(window.decorView, str(R.string.vision_cleared))
+            showModels()
+            visionBtn.announce("Ayrı görsel modeli kaldırıldı.")
         } else ModelPickerActivity.result(r.data)?.let {
             Prefs.visionModel = it
-            render()
-            Ui.announce(window.decorView, str(R.string.model_selected, Providers.label(it)))
+            showModels()
+            visionBtn.announce("Görsel ve belge modeli: " + Providers.label(it))
         }
     }
 
+    private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) {
+            Prefs.notifyDone = false
+            notifySwitch.isChecked = false
+            info("Bildirim izni verilmedi", "Bildirim gönderebilmem için telefonun ayarlarından Köprü'ye bildirim izni vermeniz gerekiyor.")
+        }
+    }
+
+    private val themes = listOf("system" to "Telefonla aynı", "light" to "Açık", "dark" to "Koyu")
+    private val sizes = listOf("normal" to "Normal", "large" to "Büyük", "larger" to "Daha büyük")
+    private val feedbacks = listOf("sound" to "Hafif ses çal", "vibrate" to "Hafif titret", "off" to "Sessiz")
+    private val levels = listOf("" to "Modelin varsayılanı", "low" to "Düşük", "medium" to "Orta", "high" to "Yüksek")
+
+    private fun name(options: List<Pair<String, String>>, v: String) = (options.firstOrNull { it.first == v } ?: options[0]).second
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        screenTitle(R.string.settings)
-        advancedOpen = savedInstanceState?.getBoolean("advanced") ?: false
-        adapter = rowsPage()
-        render()
+        val b = page("Ayarlar")
+
+        b.addV(makeHeading("Sağlayıcılar ve modeller"), 20)
+        b.addV(makeButton("Sağlayıcılar") { startActivity(Intent(this, ProvidersActivity::class.java)) })
+        defaultBtn = makeButton("") { pickDefault.launch(ModelPickerActivity.intent(this, "Varsayılan model", false)) }
+        b.addV(defaultBtn)
+        visionBtn = makeButton("") { pickVision.launch(ModelPickerActivity.intent(this, "Görsel ve belge modeli", true)) }
+        b.addV(visionBtn)
+        b.addV(makeText("Resim ya da PDF gönderdiğinizde bu model kullanılır. Seçmezseniz sohbetin kendi modeli kullanılır.", 15f))
+        b.addV(makeButton("Yedek model sırası") { startActivity(Intent(this, FallbackActivity::class.java)) })
+        b.addV(switch("Model yanıt vermezse sıradakine geç", Prefs.useFallback) { Prefs.useFallback = it })
+        b.addV(switch("Ücretsiz modelden ücretli olabilecek modele geçmeden önce sor", Prefs.askBeforePaid) { Prefs.askBeforePaid = it })
+
+        b.addV(makeHeading("Talimatlar"), 20)
+        b.addV(makeText("Talimat profili, sohbet boyunca modele iletilen metindir, örneğin Kodlama ya da Kısa cevap. Profil seçilmeyen sohbetlerde modele hiçbir talimat gönderilmez.", 15f))
+        profileBtn = makeButton("") { startActivity(Intent(this, ProfilesActivity::class.java)) }
+        b.addV(profileBtn)
+
+        b.addV(makeHeading("Yanıtlar"), 20)
+        b.addV(makeText("Yanıtlar kendiliğinden okunmaz. Yanıt bitince yalnızca \"Yanıt tamamlandı\" denir. Yanıtı listede kendiniz gezersiniz ya da yanıtın seçeneklerindeki Sesli oku ile okutursunuz.", 15f))
+        b.addV(valueButton("Yanıt yazılırken", feedbacks, { Prefs.writingFeedback }, { Prefs.writingFeedback = it }))
+        notifySwitch = switch("Yanıt bitince bildirim gönder", Prefs.notifyDone) { on ->
+            Prefs.notifyDone = on
+            if (on && Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        b.addV(notifySwitch)
+
+        b.addV(makeHeading("Görünüm"), 20)
+        b.addV(valueButton("Tema", themes, { Prefs.theme }, { Prefs.theme = it; App.applyTheme() }))
+        b.addV(valueButton("Yazı boyutu", sizes, { Prefs.textSize }, { Prefs.textSize = it; recreate() }))
+
+        b.addV(makeHeading("Gelişmiş ayarlar"), 20)
+        b.addV(makeText("Bu ayarlar bütün sohbetlerde geçerlidir. Boş bırakılan her ayar için modelin kendi varsayılanı kullanılır. Bir model bu ayarlardan birini kabul etmezse Köprü o yanıt için ayarları kullanmadan yeniden dener ve bunu size söyler.", 15f))
+        val temp = makeButton("") {}
+        temp.setOnClickListener {
+            askNumber("Sıcaklık", "0 ile 2 arası, örneğin 0,7", Prefs.temperature, true) { v ->
+                val d = v.replace(',', '.').toDoubleOrNull()
+                if (v.isNotEmpty() && (d == null || d < 0 || d > 2)) { say("Sıcaklık 0 ile 2 arasında bir sayı olmalı."); false }
+                else { Prefs.temperature = v.replace(',', '.'); temp.text = tempLabel(); true }
+            }
+        }
+        temp.text = tempLabel()
+        b.addV(temp)
+        val max = makeButton("") {}
+        max.setOnClickListener {
+            askNumber("En fazla yanıt uzunluğu", "Token sayısı, örneğin 4000", Prefs.maxTokens, false) { v ->
+                if (v.isNotEmpty() && (v.toIntOrNull() ?: 0) <= 0) { say("Yanıt uzunluğu sıfırdan büyük bir tam sayı olmalı."); false }
+                else { Prefs.maxTokens = v; max.text = maxLabel(); true }
+            }
+        }
+        max.text = maxLabel()
+        b.addV(max)
+        val reasoning = valueButton("Düşünme seviyesi", levels, { Prefs.reasoning }, { Prefs.reasoning = it })
+        b.addV(reasoning)
+        b.addV(makeText("Düşünme seviyesi; Claude, Gemini, ChatGPT, Grok, Groq, Cerebras ve OpenRouter'daki düşünen modellerde kullanılır. Seviye arttıkça yanıt gecikir ve daha çok token harcanır.", 15f))
+        b.addV(makeButton("Gelişmiş ayarları varsayılana döndür") {
+            Prefs.temperature = ""; Prefs.maxTokens = ""; Prefs.reasoning = ""
+            temp.text = tempLabel()
+            max.text = maxLabel()
+            reasoning.text = "Düşünme seviyesi: " + name(levels, "")
+            temp.announce("Gelişmiş ayarlar varsayılana döndü.")
+        })
+
+        b.addV(makeHeading("Yedek"), 20)
+        b.addV(makeButton("Yedekle ve geri yükle") { startActivity(Intent(this, BackupActivity::class.java)) })
+
+        b.addV(makeHeading("Güncelleme"), 20)
+        b.addV(makeText("Bu düğmeye bastığınızda Köprü, GitHub'daki sürüm sayfasına bakıp yeni bir sürüm olup olmadığını denetler. Kendiliğinden hiçbir zaman denetlemez.", 15f))
+        b.addV(makeButton("Yeni sürümü denetle") { checkUpdate() })
+
+        b.addV(makeHeading("Veriler"), 20)
+        b.addV(makeButton("Tüm sohbetleri sil") {
+            confirm("Tüm sohbetler silinsin mi?", "Bu işlem geri alınamaz.", "Sil") {
+                if (Generator.runningChat != null) Generator.stop()
+                ChatStore.deleteAll()
+                say("Tüm sohbetler silindi.")
+            }
+        })
+        // Plain text, not a button.
+        b.addV(makeText("Sürüm " + BuildConfig.VERSION_NAME, 16f), 24)
     }
 
     override fun onResume() {
         super.onResume()
-        render()
+        showModels()
+        profileBtn.text = Prefs.profile(Prefs.defaultProfile)?.let { "Talimat profilleri, varsayılan: " + it.name } ?: "Talimat profilleri, varsayılan yok"
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("advanced", advancedOpen)
+    private fun showModels() {
+        defaultBtn.text = Prefs.defaultModel?.let { "Varsayılan model: " + Providers.label(it) } ?: "Varsayılan model: seçilmedi"
+        visionBtn.text = Prefs.visionModel?.let { "Görsel ve belge modeli: " + Providers.label(it) } ?: "Görsel ve belge modeli: sohbetin kendi modeli"
     }
 
-    private fun name(options: List<Pair<String, Int>>, value: String) = str(options.firstOrNull { it.first == value }?.second ?: options[0].second)
+    private fun tempLabel() = "Sıcaklık: " + Prefs.temperature.replace('.', ',').ifEmpty { "modelin varsayılanı" }
 
-    private val languages = listOf("tr" to R.string.lang_turkish, "en" to R.string.lang_english)
-    private val feedbacks = listOf("sound" to R.string.feedback_sound, "vibrate" to R.string.feedback_vibrate, "off" to R.string.feedback_off)
-    private val themes = listOf("system" to R.string.theme_system, "light" to R.string.theme_light, "dark" to R.string.theme_dark)
-    private val sizes = listOf("normal" to R.string.size_normal, "large" to R.string.size_large, "larger" to R.string.size_larger)
-    private val levels = listOf("" to R.string.reasoning_default, "low" to R.string.reasoning_low, "medium" to R.string.reasoning_medium, "high" to R.string.reasoning_high)
+    private fun maxLabel() = "En fazla yanıt uzunluğu: " + Prefs.maxTokens.ifEmpty { "modelin varsayılanı" }
 
-    private fun render() {
-        val r = mutableListOf<Row>()
-        r.add(Row.heading("title", l(R.string.settings), 1))
+    private fun switch(label: String, on: Boolean, change: (Boolean) -> Unit): SwitchCompat {
+        val s = SwitchCompat(this)
+        s.text = label
+        s.textSize = ts(17f)
+        s.setTextColor(clr(R.color.text))
+        s.minHeight = dp(52)
+        s.isChecked = on
+        s.setOnCheckedChangeListener { _, v -> change(v) }
+        return s
+    }
 
-        r.add(Row.heading("h_lang", l(R.string.language)))
-        r.add(Row.button("lang", l(R.string.value_line, str(R.string.app_language), name(languages, Text.uiLang(this)))) {
-            choose(R.string.app_language, languages, Text.uiLang(this)) { lang ->
-                if (lang != Prefs.language) {
-                    Prefs.language = lang
-                    AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang))
-                }
+    /** A button such as "Tema: Koyu" that opens the list of choices with the current one marked. */
+    private fun valueButton(label: String, options: List<Pair<String, String>>, get: () -> String, set: (String) -> Unit): Button {
+        val btn = makeButton("$label: " + name(options, get())) {}
+        btn.setOnClickListener {
+            val cur = options.indexOfFirst { it.first == get() }.coerceAtLeast(0)
+            chooseOne(label, options.map { it.second }, cur) { i ->
+                set(options[i].first)
+                btn.text = "$label: " + options[i].second
+                btn.announce("$label: " + options[i].second)
             }
-        })
-
-        r.add(Row.heading("h_prov", l(R.string.providers_and_models)))
-        r.add(Row.button("providers", l(R.string.providers)) { startActivity(Intent(this, ProvidersActivity::class.java)) })
-        r.add(Row.button("default", t(Prefs.defaultModel?.let { str(R.string.default_model_is, Providers.label(it)) } ?: str(R.string.default_model_none))) {
-            pickDefault.launch(ModelPickerActivity.intent(this, str(R.string.default_model), false))
-        })
-        r.add(Row.button("vision", t(Prefs.visionModel?.let { str(R.string.vision_model_is, Providers.label(it)) } ?: str(R.string.vision_model_none))) {
-            pickVision.launch(ModelPickerActivity.intent(this, str(R.string.vision_model), true))
-        })
-        r.add(Row.small("vision_note", l(R.string.vision_model_note)))
-        r.add(Row.button("fallback", l(R.string.fallback_order)) { startActivity(Intent(this, FallbackActivity::class.java)) })
-        r.add(Row.switch("use_fallback", l(R.string.use_fallback), Prefs.useFallback) { Prefs.useFallback = it })
-        r.add(Row.switch("ask_paid", l(R.string.ask_before_paid), Prefs.askBeforePaid) { Prefs.askBeforePaid = it })
-
-        r.add(Row.heading("h_prof", l(R.string.instruction_profiles)))
-        r.add(Row.small("prof_note", l(R.string.instructions_note)))
-        r.add(Row.button("profiles", t(Prefs.profile(Prefs.defaultProfile)?.let { str(R.string.default_profile_is, it.name) } ?: str(R.string.default_profile_none))) {
-            startActivity(Intent(this, ProfilesActivity::class.java))
-        })
-
-        r.add(Row.heading("h_rep", l(R.string.replies)))
-        r.add(Row.small("rep_note", l(R.string.reply_done_note)))
-        r.add(Row.button("feedback", l(R.string.value_line, str(R.string.while_writing), name(feedbacks, Prefs.writingFeedback))) {
-            choose(R.string.while_writing, feedbacks, Prefs.writingFeedback) { Prefs.writingFeedback = it; render() }
-        })
-        r.add(Row.switch("notify", l(R.string.notify_when_done), Prefs.notifyDone) { Prefs.notifyDone = it })
-
-        r.add(Row.heading("h_look", l(R.string.appearance)))
-        r.add(Row.button("theme", l(R.string.value_line, str(R.string.theme), name(themes, Prefs.theme))) {
-            choose(R.string.theme, themes, Prefs.theme) { Prefs.theme = it; App.applyTheme(); render() }
-        })
-        r.add(Row.button("size", l(R.string.value_line, str(R.string.text_size), name(sizes, Prefs.textSize))) {
-            choose(R.string.text_size, sizes, Prefs.textSize) { Prefs.textSize = it; recreate() }
-        })
-
-        r.add(Row.expand("advanced", l(R.string.advanced), advancedOpen) {
-            advancedOpen = !advancedOpen
-            render()
-            if (Build.VERSION.SDK_INT < 30) Ui.announce(window.decorView, str(if (advancedOpen) R.string.state_expanded else R.string.state_collapsed))
-        })
-        if (advancedOpen) {
-            r.add(Row.small("adv_note", l(R.string.advanced_note)))
-            r.add(Row.button("temp", l(R.string.value_line, str(R.string.temperature), Prefs.temperature.ifEmpty { str(R.string.reasoning_default) })) {
-                askNumber(R.string.temperature, R.string.temperature_hint, Prefs.temperature, true) { v ->
-                    val d = v.replace(',', '.').toDoubleOrNull()
-                    if (v.isNotEmpty() && (d == null || d < 0 || d > 2)) { Ui.announce(window.decorView, str(R.string.temperature_invalid)); false }
-                    else { Prefs.temperature = v.replace(',', '.'); true }
-                }
-            })
-            r.add(Row.button("max", l(R.string.value_line, str(R.string.max_tokens), Prefs.maxTokens.ifEmpty { str(R.string.reasoning_default) })) {
-                askNumber(R.string.max_tokens, R.string.max_tokens_hint, Prefs.maxTokens, false) { v ->
-                    if (v.isNotEmpty() && (v.toIntOrNull() ?: 0) <= 0) { Ui.announce(window.decorView, str(R.string.max_tokens_invalid)); false }
-                    else { Prefs.maxTokens = v; true }
-                }
-            })
-            r.add(Row.button("reasoning", l(R.string.value_line, str(R.string.reasoning), name(levels, Prefs.reasoning))) {
-                choose(R.string.reasoning, levels, Prefs.reasoning) { Prefs.reasoning = it; render() }
-            })
-            r.add(Row.small("reasoning_note", l(R.string.reasoning_note)))
-            r.add(Row.button("reset_adv", l(R.string.reset_advanced)) {
-                Prefs.temperature = ""; Prefs.maxTokens = ""; Prefs.reasoning = ""
-                render()
-                Ui.announce(window.decorView, str(R.string.advanced_reset_done))
-            })
         }
-
-        r.add(Row.heading("h_backup", l(R.string.backup)))
-        r.add(Row.button("backup", l(R.string.backup_and_restore)) { startActivity(Intent(this, BackupActivity::class.java)) })
-
-        r.add(Row.heading("h_upd", l(R.string.updates)))
-        r.add(Row.small("upd_note", l(R.string.update_note)))
-        r.add(Row.button("update", l(R.string.check_update)) { checkUpdate() })
-
-        r.add(Row.heading("h_data", l(R.string.data)))
-        r.add(Row.button("delete_all", l(R.string.delete_all_chats)) {
-            Ui.confirm(this, str(R.string.delete_all_chats_q), str(R.string.cannot_undo), str(R.string.delete)) {
-                ChatStore.deleteAll()
-                Ui.announce(window.decorView, str(R.string.all_chats_deleted))
-            }
-        })
-        // Plain text, not a button: the version number from the build file.
-        r.add(Row.text("version", l(R.string.version_line, BuildConfig.VERSION_NAME)))
-        adapter.submitList(r)
+        return btn
     }
 
-    /** A window with one option per line; the current one is checked. */
-    private fun choose(title: Int, options: List<Pair<String, Int>>, current: String, onPick: (String) -> Unit) {
-        val index = options.indexOfFirst { it.first == current }.coerceAtLeast(0)
-        Ui.dialog(this).setTitle(l(title))
-            .setSingleChoiceItems(Ui.items(this, options.map { it.second }), index) { d, w ->
-                d.dismiss()
-                val v = options[w].first
-                onPick(v)
-                render()
-                Ui.announce(window.decorView, str(R.string.value_line, str(title), str(options[w].second)))
-            }
-            .setNegativeButton(l(R.string.cancel), null).show()
-    }
-
-    private fun askNumber(title: Int, hint: Int, value: String, decimal: Boolean, accept: (String) -> Boolean) {
-        val box = Ui.input(this, str(hint), false).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
-            setText(value)
-            setSelection(value.length)
+    private fun askNumber(title: String, hint: String, value: String, decimal: Boolean, accept: (String) -> Boolean) {
+        val type = InputType.TYPE_CLASS_NUMBER or if (decimal) InputType.TYPE_NUMBER_FLAG_DECIMAL else 0
+        promptText(title, "$hint. Boş bırakırsanız modelin kendi varsayılanı kullanılır.", value.replace('.', ','), "Kaydet", if (decimal) InputType.TYPE_CLASS_TEXT else type) { v ->
+            if (accept(v)) say("Kaydedildi.")
         }
-        val wrap = Ui.vertical(this).apply {
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(Ui.labelFor(this@SettingsActivity, str(title), box))
-            addView(box)
-            addView(Ui.text(this@SettingsActivity, str(R.string.empty_is_default), 14f))
-        }
-        Ui.dialog(this).setTitle(l(title)).setView(wrap)
-            .setPositiveButton(l(R.string.save)) { _, _ ->
-                if (accept(box.text.toString().trim())) {
-                    render()
-                    Ui.announce(window.decorView, str(R.string.saved))
-                }
-            }
-            .setNegativeButton(l(R.string.cancel), null).show()
     }
 
     private fun checkUpdate() {
-        Ui.announce(window.decorView, str(R.string.checking_update))
-        lifecycleScope.launch {
-            val r = withContext(Dispatchers.IO) { try { Api.latestRelease() } catch (e: Exception) { null } }
-            when {
-                r == null || r.version.isEmpty() -> Ui.dialog(this@SettingsActivity).setTitle(l(R.string.updates)).setMessage(l(R.string.update_failed))
-                    .setPositiveButton(l(R.string.close), null).show()
-                Api.newer(r.version, BuildConfig.VERSION_NAME) -> Ui.dialog(this@SettingsActivity).setTitle(l(R.string.updates))
-                    .setMessage(t(str(R.string.update_available, r.version, BuildConfig.VERSION_NAME)))
-                    .setPositiveButton(l(R.string.download_update)) { _, _ ->
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl ?: r.pageUrl)))
-                        } catch (e: Exception) {
-                            Ui.toast(this@SettingsActivity, str(R.string.no_browser))
+        say("Yeni sürüm denetleniyor.")
+        Bg.run {
+            val r = try { Api.latestRelease() } catch (e: Exception) { null }
+            Bg.ui {
+                if (isDestroyed) return@ui
+                when {
+                    r == null || r.version.isEmpty() -> info("Güncelleme", "Sürüm bilgisi alınamadı. İnternet bağlantınızı kontrol edip yeniden deneyin.")
+                    Api.newer(r.version, BuildConfig.VERSION_NAME) -> AlertDialog.Builder(this).setTitle("Güncelleme")
+                        .setMessage(
+                            "Yeni sürüm var: ${r.version}. Kullandığınız sürüm ${BuildConfig.VERSION_NAME}.\n\n" +
+                                "İndirdiğiniz APK'yı açıp kurabilirsiniz. Yeni APK, telefonunuzdaki sürümle aynı imzayı taşıyorsa ayarlarınız ve sohbetleriniz yerinde kalır. " +
+                                "Android uygulamanın yüklenemediğini söylerse imzalar farklıdır: önce Ayarlar'dan yedek alın, eski sürümü kaldırın, yenisini kurup yedeği geri yükleyin."
+                        )
+                        .setPositiveButton("APK'yı indir") { _, _ ->
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(r.apkUrl ?: r.pageUrl)))
+                            } catch (e: Exception) {
+                                say("Bağlantıyı açacak bir tarayıcı bulunamadı.")
+                            }
                         }
-                    }
-                    .setNegativeButton(l(R.string.close), null).show()
-                else -> Ui.dialog(this@SettingsActivity).setTitle(l(R.string.updates))
-                    .setMessage(t(str(R.string.up_to_date, BuildConfig.VERSION_NAME)))
-                    .setPositiveButton(l(R.string.close), null).show()
+                        .setNegativeButton("Kapat", null).show()
+                    else -> info("Güncelleme", "En yeni sürümü kullanıyorsunuz: ${BuildConfig.VERSION_NAME}.")
+                }
             }
         }
     }
