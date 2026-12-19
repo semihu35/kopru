@@ -1,0 +1,149 @@
+package com.semihuzunoglu.kopru
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.UUID
+
+data class Attachment(
+    val name: String,
+    /** "text", "image" or "pdf" */
+    val kind: String,
+    val path: String,
+    val mime: String,
+    val size: Long,
+    var sent: Boolean = true,
+) {
+    fun file() = File(path)
+
+    fun toJson() = JSONObject().put("name", name).put("kind", kind).put("path", path)
+        .put("mime", mime).put("size", size).put("sent", sent)
+
+    companion object {
+        fun from(o: JSONObject) = Attachment(
+            o.optString("name"), o.optString("kind"), o.optString("path"),
+            o.optString("mime"), o.optLong("size"), o.optBoolean("sent", true)
+        )
+    }
+}
+
+class Message(
+    val id: String = UUID.randomUUID().toString(),
+    val role: String,
+    var text: String,
+    var files: MutableList<Attachment> = mutableListOf(),
+    var thinking: String = "",
+    var model: ModelRef? = null,
+    /** "ok", "error", "stopped", "summary" */
+    var state: String = "ok",
+    var errorDetail: String = "",
+    val time: Long = System.currentTimeMillis(),
+) {
+    val isUser get() = role == "user"
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("role", role); put("text", text); put("thinking", thinking)
+        put("model", model?.encode() ?: ""); put("state", state); put("error", errorDetail); put("time", time)
+        put("files", JSONArray(files.map { it.toJson() }))
+    }
+
+    companion object {
+        fun from(o: JSONObject): Message {
+            val fa = o.optJSONArray("files") ?: JSONArray()
+            return Message(
+                o.optString("id"), o.optString("role"), o.optString("text"),
+                (0 until fa.length()).map { Attachment.from(fa.getJSONObject(it)) }.toMutableList(),
+                o.optString("thinking"), ModelRef.parse(o.optString("model")), o.optString("state", "ok"),
+                o.optString("error"), o.optLong("time")
+            )
+        }
+    }
+}
+
+class Chat(
+    val id: String = UUID.randomUUID().toString(),
+    var title: String = "",
+    var created: Long = System.currentTimeMillis(),
+    var updated: Long = System.currentTimeMillis(),
+    var pinned: Boolean = false,
+    var model: ModelRef? = null,
+    var webSearch: Boolean = false,
+    var contextWarned: Boolean = false,
+    val messages: MutableList<Message> = mutableListOf(),
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id); put("title", title); put("created", created); put("updated", updated)
+        put("pinned", pinned); put("model", model?.encode() ?: ""); put("web", webSearch)
+        put("warned", contextWarned)
+        put("messages", JSONArray(messages.map { it.toJson() }))
+    }
+
+    companion object {
+        fun from(o: JSONObject): Chat {
+            val ma = o.optJSONArray("messages") ?: JSONArray()
+            return Chat(
+                o.optString("id"), o.optString("title"), o.optLong("created"), o.optLong("updated"),
+                o.optBoolean("pinned"), ModelRef.parse(o.optString("model")), o.optBoolean("web"),
+                o.optBoolean("warned"),
+                (0 until ma.length()).map { Message.from(ma.getJSONObject(it)) }.toMutableList()
+            )
+        }
+    }
+}
+
+/** Chats are kept as one JSON file each, only on this phone. */
+object ChatStore {
+    private val dir by lazy { File(App.instance.filesDir, "chats").apply { mkdirs() } }
+    val attachDir by lazy { File(App.instance.filesDir, "attachments").apply { mkdirs() } }
+    private var cache: MutableList<Chat>? = null
+
+    @Synchronized
+    fun all(): List<Chat> {
+        if (cache == null) {
+            cache = dir.listFiles { f -> f.name.endsWith(".json") }?.mapNotNull {
+                try { Chat.from(JSONObject(it.readText())) } catch (e: Exception) { null }
+            }?.toMutableList() ?: mutableListOf()
+        }
+        return cache!!.sortedWith(compareByDescending<Chat> { it.pinned }.thenByDescending { it.updated })
+    }
+
+    fun get(id: String): Chat? = all().firstOrNull { it.id == id }
+
+    @Synchronized
+    fun save(c: Chat) {
+        all()
+        if (cache!!.none { it.id == c.id }) cache!!.add(c)
+        val f = File(dir, c.id + ".json")
+        val tmp = File(dir, c.id + ".tmp")
+        tmp.writeText(c.toJson().toString())
+        tmp.renameTo(f)
+    }
+
+    @Synchronized
+    fun delete(c: Chat) {
+        all()
+        cache!!.removeAll { it.id == c.id }
+        File(dir, c.id + ".json").delete()
+        c.messages.flatMap { it.files }.forEach { it.file().delete() }
+    }
+
+    @Synchronized
+    fun deleteAll() {
+        all().toList().forEach { delete(it) }
+        attachDir.listFiles()?.forEach { it.delete() }
+    }
+
+    fun search(q: String): List<Chat> {
+        val n = Text.fold(q)
+        if (n.isBlank()) return all()
+        return all().filter { c ->
+            Text.fold(c.title).contains(n) || c.messages.any { Text.fold(it.text).contains(n) }
+        }
+    }
+
+    @Synchronized
+    fun replaceAll(list: List<Chat>) {
+        all()
+        list.forEach { save(it) }
+    }
+}

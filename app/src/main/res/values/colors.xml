@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#1B5E8C</color>
+    <color name="brand_dark">#0E3E61</color>
+    <color name="brand_light">#9CCBF0</color>
+    <color name="splash_bg">#0E3E61</color>
+    <color name="splash_text">#FFFFFF</color>
+    <color name="code_bg">#14000000</color>
+    <color name="card_bg">#0F1B5E8C</color>
+    <color name="icon_bg">#1B5E8C</color>
+</resources>

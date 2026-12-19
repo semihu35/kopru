@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Kopru" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand_light</item>
+        <item name="colorOnPrimary">#00263F</item>
+        <item name="colorSecondary">@color/brand_light</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+
+    <style name="Theme.Kopru.Splash" parent="Theme.Kopru">
+        <item name="android:windowBackground">@color/splash_bg</item>
+    </style>
+</resources>
