@@ -28,10 +28,6 @@ object Prefs {
         get() = str("theme", "system")
         set(v) = put("theme", v)
 
-    var autoRead: Boolean
-        get() = bool("auto_read", true)
-        set(v) = putBool("auto_read", v)
-
     /** "sound", "vibrate", "off" */
     var writingFeedback: String
         get() = str("writing_feedback", "sound")
@@ -42,13 +38,19 @@ object Prefs {
         get() = str("instructions", "")
         set(v) = put("instructions", v)
 
+    @Volatile private var profileCache: List<Profile>? = null
+
     var profiles: List<Profile>
         get() {
+            profileCache?.let { return it }
             migrate()
             val arr = try { JSONArray(str("profiles", "[]")) } catch (e: Exception) { JSONArray() }
-            return (0 until arr.length()).map { Profile.from(arr.getJSONObject(it)) }
+            return (0 until arr.length()).map { Profile.from(arr.getJSONObject(it)) }.also { profileCache = it }
         }
-        set(v) = put("profiles", JSONArray(v.map { it.toJson() }).toString())
+        set(v) {
+            profileCache = v
+            put("profiles", JSONArray(v.map { it.toJson() }).toString())
+        }
 
     /** The profile new chats start with; empty means no instructions. */
     var defaultProfile: String
@@ -62,6 +64,7 @@ object Prefs {
         if (old.isNotEmpty()) {
             val p = Profile(name = Strings.get(R.string.my_instructions), text = old)
             put("profiles", JSONArray(listOf(p.toJson())).toString())
+            profileCache = null
             put("default_profile", p.id)
             legacyInstructions = ""
         }
@@ -117,7 +120,6 @@ object Prefs {
     fun toJson(): JSONObject = JSONObject().apply {
         put("language", language)
         put("theme", theme)
-        put("auto_read", autoRead)
         put("writing_feedback", writingFeedback)
         put("profiles", JSONArray(profiles.map { it.toJson() }))
         put("default_profile", defaultProfile)
@@ -136,7 +138,6 @@ object Prefs {
     fun fromJson(o: JSONObject) {
         if (o.has("language")) language = o.optString("language")
         if (o.has("theme")) theme = o.optString("theme", "system")
-        if (o.has("auto_read")) autoRead = o.optBoolean("auto_read", true)
         if (o.has("writing_feedback")) writingFeedback = o.optString("writing_feedback", "sound")
         if (o.has("instructions") && !o.has("profiles")) {
             val t = o.optString("instructions").trim()

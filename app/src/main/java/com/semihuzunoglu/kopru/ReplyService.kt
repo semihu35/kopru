@@ -60,7 +60,7 @@ class ReplyService : Service() {
             ) return
             channels(c)
             val open = Intent(c, ChatActivity::class.java).putExtra(ChatActivity.EXTRA_ID, chat.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             val pi = PendingIntent.getActivity(c, chat.id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val title = when (reply.state) {
                 "error" -> Strings.get(R.string.notify_failed)
@@ -93,8 +93,10 @@ class ReplyService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         channels(this)
-        val open = Intent(this, MainActivity::class.java)
-        val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE)
+        val open = Intent(this, ChatActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        Generator.runningChat?.let { open.putExtra(ChatActivity.EXTRA_ID, it) }
+        val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(this, CHANNEL_WORK)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Text.span(Strings.get(R.string.notify_writing)))

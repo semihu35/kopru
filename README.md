@@ -16,7 +16,7 @@ Requirements: Android 8.0 (API 26) or newer.
 
 ### Providers
 
-- Built in: EVREN, OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) and Cerebras.
+- Built in: EVREN (its address comes filled in; it says clearly when the terms of use are not accepted), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) and Cerebras.
 - Custom providers: any number of services that speak the OpenAI chat completions API, including servers on your own network.
 - Each provider has its own address and key. Keys are encrypted with a key kept in Android Keystore.
 - Model lists are fetched from each service and can be searched. Models can also be typed by name.
@@ -28,7 +28,7 @@ Requirements: Android 8.0 (API 26) or newer.
 ### Chat
 
 - Replies are rendered from Markdown into native views: real headings, lists, quotes, bold and italic without the marks, code blocks in their own boxes with Copy and Save as a file (with the right file extension), and tables read row by row with column names.
-- Streaming replies do not flood the screen reader: a soft sound or vibration plays while text arrives, and the finished reply is read once without moving focus.
+- Replies are never read out on their own. While a reply streams, only a soft sound or vibration plays; when it is finished you hear "Response complete" without any focus change. You move through the reply yourself or press Read last reply.
 - One Options button per message. The same actions (copy, share, read aloud, save, regenerate, edit and resend, delete, start a new chat from this message) are also exposed as accessibility actions on every part of the message.
 - Read last reply and Stop on the chat screen. Long replies are read in parts within one announcement so they are never cut off.
 - Token count for every reply and for the whole chat, with the estimated cost when the service publishes prices; a warning for very large requests.
@@ -37,7 +37,7 @@ Requirements: Android 8.0 (API 26) or newer.
 - Replies continue in a foreground service when the screen locks; a notification says when they are finished.
 - Export or share a whole chat as Markdown or plain text.
 - Thinking output from reasoning models is shown in a collapsed section.
-- Chat list with search (accent-insensitive), rename, pin and delete. Each chat keeps its own model.
+- A navigation menu that opens from the left, as in the well-known AI chat apps: new chat, accent-insensitive search, chat history with pinned chats first, pin, rename and delete through screen reader actions or a long press, and Settings, Instruction profiles, Back up and restore, Help, About and Privacy at the bottom. While the menu is open the screen behind it is hidden from screen readers; when it closes, focus returns to the menu button. Each chat keeps its own model and its unsent draft.
 - Context awareness: a notice appears when a chat nears the model's limit, and a long chat can be summarized into a new one.
 
 ### Files
@@ -58,14 +58,15 @@ Requirements: Android 8.0 (API 26) or newer.
 - Every control has a label in the selected language. There are no unlabeled buttons and no custom-drawn controls or web views.
 - Every screen announces its title. Long pages (Help, About, Privacy policy) are split into headings, paragraphs and list items instead of one block of text.
 - Help is organized in sections that expand and collapse; screen readers hear the expanded or collapsed state.
-- All interface text carries a locale span, so text-to-speech engines pick the right voice for Turkish or English. Replies are checked for their language and marked when it is clear.
+- Text whose language differs from the phone's language carries a locale span, so text-to-speech engines pick the right voice for Turkish or English. Text in the phone's own language is left unmarked, so the voice is not switched needlessly on every item. Replies are checked for their language the same way.
 - Only standard Android accessibility APIs are used, so the app works with TalkBack and other screen readers built on the same framework.
+- Speed: storage, encryption, file and Markdown work runs in the background, and lists redraw only the rows that changed.
 
 ### Language
 
 - Turkish and English, asked on first launch and changeable in Settings. The change applies immediately to every screen, message, error and help text.
 - Per-app language is also supported from Android's own settings on Android 13 and newer.
-- No hidden instructions are sent to models. The optional My instructions box is empty by default.
+- No hidden instructions are sent to models. There are no instruction profiles at first.
 
 ### Privacy
 

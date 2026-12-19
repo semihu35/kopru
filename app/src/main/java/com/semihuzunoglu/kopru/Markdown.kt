@@ -207,15 +207,15 @@ object Markdown {
     }
 
     /** Plain text without Markdown marks, for copying and reading aloud. */
-    fun plain(src: String): String = parse(src).joinToString("\n\n") { b ->
-        when (b) {
-            is Block.Heading -> b.text.toString()
-            is Block.Paragraph -> b.text.toString()
-            is Block.Item -> "  ".repeat(b.depth) + b.marker + " " + b.text
-            is Block.Code -> b.code
-            is Block.Quote -> b.text.toString()
-            is Block.Table -> (listOf(b.header) + b.rows).joinToString("\n") { r -> r.joinToString(" | ") }
-        }
+    fun plain(src: String): String = parse(src).joinToString("\n\n") { plainBlock(it) }
+
+    fun plainBlock(b: Block): String = when (b) {
+        is Block.Heading -> b.text.toString()
+        is Block.Paragraph -> b.text.toString()
+        is Block.Item -> "  ".repeat(b.depth) + b.marker + " " + b.text
+        is Block.Code -> b.code
+        is Block.Quote -> b.text.toString()
+        is Block.Table -> (listOf(b.header) + b.rows).joinToString("\n") { r -> r.joinToString(" | ") }
     }
 
     private val extensions = mapOf(

@@ -6,31 +6,63 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.text.Editable
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.TextWatcher
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EditText
 import android.widget.HorizontalScrollView
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 
 /** One pending group of files chosen for the next message, e.g. one zip with many files inside. */
 class PendingGroup(val label: String, val files: List<Attachment>)
 
+/**
+ * The main screen: the open chat, with the navigation menu (chat history and the other screens)
+ * on the left. Chats open in place, so the message box stays the same box the whole time.
+ */
 class ChatActivity : BaseActivity(), Generator.Listener {
     companion object {
         const val EXTRA_ID = "chat_id"
         const val EXTRA_SHARED = "shared"
+        private const val STATE_CHAT = "open_chat"
     }
 
     private lateinit var chat: Chat
+    private lateinit var drawer: DrawerLayout
+    private lateinit var drawerPanel: LinearLayout
+    private lateinit var menuButton: ImageButton
+    private lateinit var titleView: TextView
     private lateinit var list: RecyclerView
     private lateinit var adapter: MessagesAdapter
     private lateinit var input: EditText
@@ -40,10 +72,39 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     private lateinit var pendingBox: LinearLayout
     private lateinit var editBanner: LinearLayout
     private lateinit var contextBanner: LinearLayout
+    private lateinit var setupBanner: LinearLayout
+    private lateinit var drawerNew: MaterialButton
+    private lateinit var search: EditText
+    private lateinit var searchInfo: TextView
+    private lateinit var history: RecyclerView
+    private val historyAdapter = HistoryAdapter()
+
     private val pending = mutableListOf<PendingGroup>()
     private var editing: Message? = null
     private val expandedThinking = mutableSetOf<String>()
     private var saveText: String = ""
+    private var resumed = false
+
+    /** The text size the screen was built with; a change in Settings rebuilds the screen once. */
+    private var builtScale = 0f
+
+    /** Unsent text and files of chats the user moved away from, kept while the app runs. */
+    private val drafts = HashMap<String, Pair<String, List<PendingGroup>>>()
+
+    /** Parsed reply text, kept per message so a refresh does not parse the same text again. */
+    private val parsed = HashMap<String, Pair<Int, List<Block>>>()
+
+    private var buildJob: Job? = null
+    private var searchJob: Job? = null
+
+    /** Where the reader's focus goes when the menu closes. */
+    private var focusAfterClose: View? = null
+
+    private val closeDrawerOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            drawer.closeDrawer(GravityCompat.START)
+        }
+    }
 
     private val pickFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) addFiles(uris)
@@ -81,20 +142,64 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val id = intent.getStringExtra(EXTRA_ID)
-        chat = id?.let { ChatStore.get(it) } ?: Chat(model = Prefs.defaultModel, profile = Prefs.defaultProfile)
+        val id = savedInstanceState?.getString(STATE_CHAT) ?: intent.getStringExtra(EXTRA_ID)
+        chat = id?.let { ChatStore.get(it) } ?: freshChat()
+        builtScale = Ui.textScale()
         buildUi()
-        if (intent.getBooleanExtra(EXTRA_SHARED, false)) takeShared()
-        rebuild()
-        list.post { scrollToEnd() }
+        onBackPressedDispatcher.addCallback(this, closeDrawerOnBack)
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SHARED, false)) takeShared()
+        showChat(scroll = true)
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (drawer.isDrawerOpen(GravityCompat.START)) drawer.closeDrawer(GravityCompat.START, false)
+        val id = intent.getStringExtra(EXTRA_ID)
+        if (id != null && id != chat.id) ChatStore.get(id)?.let { openChat(it) }
+        if (intent.getBooleanExtra(EXTRA_SHARED, false) && SharePayload.pending) {
+            intent.removeExtra(EXTRA_SHARED)
+            if (chat.messages.isNotEmpty()) openChat(null)
+            takeShared()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_CHAT, chat.id)
+    }
+
+    private fun freshChat() = Chat(model = Prefs.defaultModel, profile = Prefs.defaultProfile)
 
     private fun titleText() = chat.title.ifBlank { str(R.string.new_chat) }
 
+    // ---------- layout ----------
+
     private fun buildUi() {
-        title = Text.span(titleText(), c = this)
-        val root = Ui.vertical(this).apply { layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
-        fit(root)
+        drawer = DrawerLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        val root = Ui.vertical(this)
+        drawer.addView(root, DrawerLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        // Top bar: menu, chat title, new chat.
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        menuButton = iconButton(R.drawable.ic_menu, R.string.open_navigation) { openDrawer() }
+        bar.addView(menuButton)
+        titleView = Ui.text(this, "", 18f).apply {
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 2
+            ViewCompat.setAccessibilityHeading(this, true)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(4); marginEnd = dp(4)
+            }
+        }
+        bar.addView(titleView)
+        bar.addView(iconButton(R.drawable.ic_new_chat, R.string.new_chat) { newChat() })
+        root.addView(bar)
 
         val top = Ui.row(this)
         modelButton = Ui.smallButton(this, "") { openPicker() }
@@ -114,6 +219,15 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         }
         root.addView(webSwitch)
 
+        setupBanner = Ui.vertical(this).apply {
+            visibility = View.GONE
+            addView(Ui.text(this@ChatActivity, str(R.string.setup_needed)))
+            addView(Ui.button(this@ChatActivity, str(R.string.open_providers)) {
+                startActivity(Intent(this@ChatActivity, ProvidersActivity::class.java))
+            })
+        }
+        root.addView(setupBanner)
+
         contextBanner = Ui.vertical(this).apply {
             visibility = View.GONE
             addView(Ui.text(this@ChatActivity, str(R.string.context_nearly_full)))
@@ -123,8 +237,9 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
         adapter = MessagesAdapter()
         list = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@ChatActivity).apply { stackFromEnd = false }
+            layoutManager = LinearLayoutManager(this@ChatActivity)
             this.adapter = this@ChatActivity.adapter
+            // No animations: parts of a message never fade or move, so the reader's focus stays put.
             itemAnimator = null
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         }
@@ -145,8 +260,9 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         root.addView(pendingBox)
 
         // The message box is created once and never replaced, disabled or given a new input type,
-        // so the keyboard's voice typing is not interrupted.
+        // so the keyboard's voice typing is not interrupted. Opening another chat only changes its text.
         input = Ui.input(this, str(R.string.message_hint), true).apply {
+            id = R.id.chat_input
             maxLines = 8
             isVerticalScrollBarEnabled = true
             contentDescription = null
@@ -161,23 +277,192 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         bottom.addView(sendButton)
         root.addView(bottom)
         root.addView(Ui.button(this, str(R.string.read_last)) { readLast() })
-        setContentView(root)
-        updateTop()
+
+        buildDrawer()
+        setContentView(drawer)
+    }
+
+    private fun iconButton(icon: Int, label: Int, onClick: () -> Unit): ImageButton = ImageButton(this).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = l(label)
+        val tv = TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+        setBackgroundResource(tv.resourceId)
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        setOnClickListener { onClick() }
+    }
+
+    private fun buildDrawer() {
+        drawerPanel = Ui.vertical(this).apply {
+            setBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface))
+            isClickable = true
+        }
+        // Both the chat and the menu need room for the system bars and the keyboard. On older Android
+        // versions only the first child would get them, so the menu layout hands them to both itself.
+        ViewCompat.setOnApplyWindowInsetsListener(drawer) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val pad = dp(12)
+            val bottom = maxOf(bars.bottom, ime.bottom) + pad
+            drawer.getChildAt(0).setPadding(bars.left + pad, bars.top + pad, bars.right + pad, bottom)
+            drawerPanel.setPadding(bars.left + pad, bars.top + pad, pad, bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        val width = minOf(dp(340), resources.displayMetrics.widthPixels - dp(56))
+        drawer.addView(drawerPanel, DrawerLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
+        drawer.setDrawerTitle(GravityCompat.START, l(R.string.navigation_menu))
+
+        drawerNew = Ui.button(this, str(R.string.new_chat)) { newChat() }
+        drawerPanel.addView(drawerNew)
+
+        search = Ui.input(this, str(R.string.search_chats), false).apply {
+            id = R.id.drawer_search
+            inputType = InputType.TYPE_CLASS_TEXT
+            contentDescription = null
+        }
+        drawerPanel.addView(Ui.labelFor(this, str(R.string.search_chats_label), search))
+        drawerPanel.addView(search)
+        searchInfo = Ui.text(this, "").apply { visibility = View.GONE }
+        drawerPanel.addView(searchInfo)
+
+        drawerPanel.addView(Ui.heading(this, str(R.string.chats_heading), 2))
+        history = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@ChatActivity)
+            adapter = historyAdapter
+            itemAnimator = null
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        }
+        drawerPanel.addView(history)
+
+        fun pair(a: Int, aClick: () -> Unit, b: Int, bClick: () -> Unit) = Ui.row(this).apply {
+            addView(Ui.smallButton(this@ChatActivity, str(a)) { aClick() })
+            addView(Ui.smallButton(this@ChatActivity, str(b)) { bClick() })
+        }
+        drawerPanel.addView(pair(
+            R.string.settings, { openScreen(Intent(this, SettingsActivity::class.java)) },
+            R.string.instruction_profiles, { openScreen(Intent(this, ProfilesActivity::class.java)) }
+        ))
+        drawerPanel.addView(pair(
+            R.string.backup_and_restore, { openScreen(Intent(this, BackupActivity::class.java)) },
+            R.string.help, { openScreen(Intent(this, HelpActivity::class.java)) }
+        ))
+        drawerPanel.addView(pair(
+            R.string.about, { openScreen(TextPageActivity.intent(this, "about")) },
+            R.string.privacy, { openScreen(TextPageActivity.intent(this, "privacy")) }
+        ))
+
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { refreshHistory(fromSearch = true) }
+        })
+
+        drawer.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerStateChanged(newState: Int) {
+                // Swiping the menu open fills the list before it shows.
+                if (newState == DrawerLayout.STATE_DRAGGING && !drawer.isDrawerOpen(GravityCompat.START)) refreshHistory(false)
+            }
+
+            override fun onDrawerOpened(drawerView: View) {
+                closeDrawerOnBack.isEnabled = true
+                focusAfterClose = null
+                // DrawerLayout hides the chat from screen readers and says the menu's name; the reader then starts at the first item.
+                drawerNew.post { drawerNew.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+            }
+
+            override fun onDrawerClosed(drawerView: View) {
+                closeDrawerOnBack.isEnabled = false
+                val target = focusAfterClose ?: menuButton
+                focusAfterClose = null
+                target.post { target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+            }
+        })
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The screen keeps running when the phone turns, so the menu only needs a new width.
+        drawerPanel.layoutParams = (drawerPanel.layoutParams as DrawerLayout.LayoutParams).apply {
+            width = minOf(dp(340), resources.displayMetrics.widthPixels - dp(56))
+        }
+    }
+
+    private fun openDrawer() {
+        refreshHistory(false)
+        drawer.openDrawer(GravityCompat.START)
+    }
+
+    private fun openScreen(i: Intent) {
+        drawer.closeDrawer(GravityCompat.START, false)
+        startActivity(i)
     }
 
     override fun onResume() {
         super.onResume()
+        if (Ui.textScale() != builtScale) {
+            recreate()
+            return
+        }
+        resumed = true
         Generator.visibleChat = chat.id
         Generator.addListener(this)
         updateTop()
         updateSend()
         rebuild()
+        if (drawer.isDrawerOpen(GravityCompat.START)) refreshHistory(false)
     }
 
     override fun onPause() {
+        resumed = false
         if (Generator.visibleChat == chat.id) Generator.visibleChat = null
         Generator.removeListener(this)
         super.onPause()
+    }
+
+    // ---------- opening chats ----------
+
+    /** Shows the current chat: title, buttons and messages. */
+    private fun showChat(scroll: Boolean) {
+        title = Text.span(titleText(), c = this)
+        titleView.text = Text.span(titleText(), c = this)
+        updateTop()
+        updateSend()
+        rebuild(scrollToEnd = scroll)
+    }
+
+    /** Opens another chat in this screen; null starts a new one. The message box keeps each chat's unsent text. */
+    private fun openChat(target: Chat?) {
+        if (target != null && target.id == chat.id) return
+        drafts[chat.id] = input.text.toString() to pending.toList()
+        if (editing != null) {
+            editing = null
+            editBanner.visibility = View.GONE
+        }
+        chat = target ?: freshChat()
+        if (resumed) Generator.visibleChat = chat.id
+        expandedThinking.clear()
+        pending.clear()
+        val d = drafts.remove(chat.id)
+        if (d != null) {
+            input.setText(d.first)
+            input.setSelection(input.text.length)
+            pending.addAll(d.second)
+        } else input.text?.clear()
+        renderPending()
+        adapter.submitList(emptyList())
+        showChat(scroll = true)
+    }
+
+    private fun newChat() {
+        val fromMenu = drawer.isDrawerOpen(GravityCompat.START)
+        if (chat.messages.isNotEmpty()) openChat(null)
+        if (fromMenu) {
+            focusAfterClose = titleView
+            drawer.closeDrawer(GravityCompat.START)
+        } else {
+            titleView.post { titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
+        }
     }
 
     private fun updateTop() {
@@ -187,6 +472,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         webSwitch.visibility = if (p?.webSearch == true) View.VISIBLE else View.GONE
         if (webSwitch.isChecked != chat.webSearch) webSwitch.isChecked = chat.webSearch
         contextBanner.visibility = if (chat.contextWarned && chat.messages.isNotEmpty()) View.VISIBLE else View.GONE
+        setupBanner.visibility = if (Providers.readyList().isEmpty()) View.VISIBLE else View.GONE
     }
 
     private fun updateSend() {
@@ -196,6 +482,154 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun openPicker() {
         pickModel.launch(ModelPickerActivity.intent(this, str(R.string.choose_model_for_chat), false))
+    }
+
+    // ---------- chat history in the menu ----------
+
+    class ChatRow(val id: String, val label: String, val pinned: Boolean, val selected: Boolean)
+
+    private fun refreshHistory(fromSearch: Boolean) {
+        searchJob?.cancel()
+        val q = search.text.toString()
+        val currentId = chat.id
+        val fmt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Text.locale(Text.uiLang(this)))
+        searchJob = lifecycleScope.launch {
+            // Typing waits a moment, so the list is not searched again for every letter.
+            if (fromSearch) delay(250)
+            val (rows, total) = withContext(Dispatchers.Default) {
+                val found = ChatStore.search(q)
+                found.map { c ->
+                    val parts = mutableListOf(c.title.ifBlank { str(R.string.untitled_chat) })
+                    if (c.pinned) parts.add(str(R.string.pinned))
+                    parts.add(fmt.format(Date(c.updated)))
+                    ChatRow(c.id, parts.joinToString(", "), c.pinned, c.id == currentId)
+                } to ChatStore.all().size
+            }
+            historyAdapter.submitList(rows)
+            val msg = when {
+                total == 0 -> str(R.string.no_chats)
+                rows.isEmpty() -> str(R.string.no_results)
+                q.isNotBlank() -> resources.getQuantityString(R.plurals.results_found, rows.size, rows.size)
+                else -> ""
+            }
+            Ui.setLabel(searchInfo, msg)
+            searchInfo.visibility = if (msg.isEmpty()) View.GONE else View.VISIBLE
+            if (fromSearch && q.isNotBlank()) Ui.announce(searchInfo, msg)
+        }
+    }
+
+    private fun chatActions(c: Chat): List<Int> = listOf(if (c.pinned) R.string.unpin else R.string.pin, R.string.rename, R.string.delete_chat)
+
+    private fun runChatAction(c: Chat, action: Int) {
+        when (action) {
+            R.string.pin, R.string.unpin -> {
+                c.pinned = !c.pinned
+                ChatStore.save(c)
+                refreshHistory(false)
+                Ui.announce(history, str(if (c.pinned) R.string.pinned_done else R.string.unpinned_done))
+            }
+            R.string.rename -> Ui.ask(this, str(R.string.rename), c.title, str(R.string.chat_name), str(R.string.save)) {
+                if (it.isNotBlank()) {
+                    c.title = it.trim()
+                    ChatStore.save(c)
+                    refreshHistory(false)
+                    if (c.id == chat.id) showTitle()
+                    Ui.announce(history, str(R.string.renamed))
+                }
+            }
+            R.string.delete_chat -> Ui.confirm(this, str(R.string.delete_chat_q), str(R.string.cannot_undo), str(R.string.delete)) {
+                deleteChat(c)
+                refreshHistory(false)
+                Ui.announce(history, str(R.string.chat_deleted))
+            }
+        }
+    }
+
+    private fun chatMenu(c: Chat) {
+        val items = chatActions(c)
+        Ui.dialog(this).setTitle(Text.span(c.title.ifBlank { str(R.string.untitled_chat) }, c = this))
+            .setItems(Ui.items(this, items)) { _, w -> runChatAction(c, items[w]) }
+            .setNegativeButton(l(R.string.close), null)
+            .show()
+    }
+
+    private fun deleteChat(c: Chat) {
+        if (Generator.isRunning(c.id)) Generator.stop()
+        drafts.remove(c.id)
+        parsed.clear()
+        ChatStore.delete(c)
+        if (c.id == chat.id) {
+            chat = freshChat()
+            if (resumed) Generator.visibleChat = chat.id
+            input.text?.clear()
+            pending.clear()
+            renderPending()
+            adapter.submitList(emptyList())
+            showChat(scroll = true)
+        }
+    }
+
+    private fun showTitle() {
+        title = Text.span(titleText(), c = this)
+        titleView.text = Text.span(titleText(), c = this)
+    }
+
+    inner class HistoryAdapter : ListAdapter<ChatRow, HistoryAdapter.H>(object : DiffUtil.ItemCallback<ChatRow>() {
+        override fun areItemsTheSame(a: ChatRow, b: ChatRow) = a.id == b.id
+        override fun areContentsTheSame(a: ChatRow, b: ChatRow) = a.label == b.label && a.selected == b.selected && a.pinned == b.pinned
+    }) {
+        inner class H(val t: TextView) : RecyclerView.ViewHolder(t)
+
+        init {
+            setHasStableIds(true)
+        }
+
+        override fun getItemId(position: Int): Long = getItem(position).id.hashCode().toLong()
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): H {
+            val c = parent.context
+            val t = Ui.text(c, "").apply {
+                layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                minHeight = c.dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                isLongClickable = true
+                setPadding(c.dp(8), c.dp(6), c.dp(8), c.dp(6))
+                val tv = TypedValue()
+                c.theme.resolveAttribute(android.R.attr.selectableItemBackground, tv, true)
+                setBackgroundResource(tv.resourceId)
+            }
+            return H(t)
+        }
+
+        override fun onBindViewHolder(h: H, position: Int) {
+            val row = getItem(position)
+            Ui.setLabel(h.t, row.label)
+            h.t.isSelected = row.selected
+            h.t.setTypeface(null, if (row.selected) Typeface.BOLD else Typeface.NORMAL)
+            h.t.setOnClickListener {
+                val c = ChatStore.get(row.id) ?: return@setOnClickListener
+                focusAfterClose = titleView
+                openChat(c)
+                drawer.closeDrawer(GravityCompat.START)
+            }
+            h.t.setOnLongClickListener {
+                ChatStore.get(row.id)?.let { chatMenu(it) }
+                true
+            }
+            // Pin, rename and delete also sit in the screen reader's actions menu.
+            @Suppress("UNCHECKED_CAST")
+            (h.t.getTag(R.id.tag_actions) as? List<Int>)?.forEach { ViewCompat.removeAccessibilityAction(h.t, it) }
+            val actions = listOf(if (row.pinned) R.string.unpin else R.string.pin, R.string.rename, R.string.delete_chat)
+            val ids = actions.map { a ->
+                ViewCompat.addAccessibilityAction(h.t, l(a)) { _, _ ->
+                    ChatStore.get(row.id)?.let { runChatAction(it, a) }
+                    true
+                }
+            }
+            h.t.setTag(R.id.tag_actions, ids)
+        }
     }
 
     // ---------- sending ----------
@@ -228,7 +662,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         chat.messages.add(m)
         if (chat.title.isBlank()) {
             chat.title = (text.lineSequence().firstOrNull { it.isNotBlank() } ?: files.firstOrNull()?.name ?: "").take(60)
-            title = Text.span(titleText(), c = this)
+            showTitle()
         }
         pending.clear()
         renderPending()
@@ -241,8 +675,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         askNotifications()
         Generator.start(chat)
         updateSend()
-        rebuild()
-        scrollToEnd()
+        rebuild(scrollToEnd = true)
         Ui.announce(input, str(R.string.sent_waiting))
     }
 
@@ -296,9 +729,11 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     override fun onProgress(chatId: String) {
         if (chatId != chat.id) return
-        val pos = adapter.items.indexOfFirst { it.type == T_STREAM }
-        if (pos >= 0) adapter.notifyItemChanged(pos, "text") else rebuild()
-        if (isNearEnd()) scrollToEnd()
+        val pos = adapter.currentList.indexOfFirst { it.type == T_STREAM }
+        if (pos >= 0) {
+            adapter.notifyItemChanged(pos, "text")
+            if (isNearEnd()) scrollToEnd()
+        } else rebuild(scrollToEnd = isNearEnd())
     }
 
     override fun onSwitch(chatId: String, text: String) {
@@ -311,16 +746,16 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         if (chatId != chat.id) return
         updateSend()
         updateTop()
-        rebuild()
-        scrollToEnd()
+        rebuild(scrollToEnd = true)
         if (reply == null) {
             Ui.announce(input, str(R.string.reply_stopped))
             return
         }
+        // The reply itself is never read out; the user moves through it in the list or uses Read last reply.
         when (reply.state) {
             "error" -> Ui.announce(input, reply.text)
             "stopped" -> Ui.announce(input, str(R.string.reply_stopped))
-            else -> if (Prefs.autoRead) Ui.announceLong(input, Markdown.plain(reply.text)) else Ui.announce(input, str(R.string.reply_ready))
+            else -> Ui.announce(input, str(R.string.reply_ready))
         }
     }
 
@@ -383,6 +818,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun addFiles(uris: List<Uri>) {
         Ui.announce(input, str(R.string.reading_files))
+        val forChat = chat.id
         Generator.io {
             val groups = mutableListOf<PendingGroup>()
             val skipped = mutableListOf<String>()
@@ -397,8 +833,15 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 }
             }
             Generator.post {
-                pending.addAll(groups)
-                renderPending()
+                if (isDestroyed) return@post
+                if (forChat == chat.id) {
+                    pending.addAll(groups)
+                    renderPending()
+                } else {
+                    // The user opened another chat meanwhile; the files wait in the first chat's draft.
+                    val d = drafts[forChat]
+                    drafts[forChat] = (d?.first ?: "") to ((d?.second ?: emptyList()) + groups)
+                }
                 val total = groups.sumOf { it.files.size }
                 val parts = mutableListOf<String>()
                 if (total > 0) parts.add(resources.getQuantityString(R.plurals.files_added, total, total))
@@ -464,9 +907,22 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private fun lastReply() = chat.messages.lastOrNull { !it.isUser && it.state != "error" && it.text.isNotBlank() }
 
+    private fun blocksOf(m: Message, text: String): List<Block> {
+        val key = m.id + if (text === m.text) "" else ":part"
+        val h = text.hashCode()
+        synchronized(parsed) {
+            parsed[key]?.let { if (it.first == h) return it.second }
+        }
+        val b = Markdown.parse(text)
+        synchronized(parsed) { parsed[key] = h to b }
+        return b
+    }
+
+    private fun plainOf(m: Message): String = blocksOf(m, m.text).joinToString("\n\n") { Markdown.plainBlock(it) }
+
     private fun readLast() {
         val m = lastReply()
-        if (m == null) Ui.announce(input, str(R.string.no_reply_yet)) else Ui.announceLong(input, Markdown.plain(m.text))
+        if (m == null) Ui.announce(input, str(R.string.no_reply_yet)) else Ui.announceLong(input, plainOf(m))
     }
 
     private fun saveAs(name: String, text: String) {
@@ -475,46 +931,55 @@ class ChatActivity : BaseActivity(), Generator.Listener {
     }
 
     private fun writeTo(uri: Uri, text: String) {
-        try {
-            contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-            Ui.announce(input, str(R.string.file_saved))
-        } catch (e: Exception) {
-            Ui.toast(this, str(R.string.file_not_saved))
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (ok) Ui.announce(input, str(R.string.file_saved)) else Ui.toast(this@ChatActivity, str(R.string.file_not_saved))
         }
     }
 
     private fun safeName(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\n\\r]"), " ").trim().take(50).ifEmpty { "kopru" }
 
     /** The actions of one message, in the order they are offered. Used by the Options button and the reader's actions menu. */
-    private fun actionsFor(m: Message): List<Int> {
+    private fun actionsFor(m: Message, last: Message?, running: Boolean): List<Int> {
         val list = mutableListOf<Int>()
-        val running = Generator.runningChat != null
         if (m.isUser) {
             if (m.text.isNotEmpty() && !running) list.add(R.string.edit_resend)
             if (m.text.isNotEmpty()) list.addAll(listOf(R.string.copy, R.string.share))
         } else if (m.state != "error") {
             list.addAll(listOf(R.string.copy, R.string.share, R.string.read_aloud, R.string.save_as_text, R.string.save_as_markdown))
             if (m.thinking.isNotBlank()) list.add(R.string.copy_thinking)
-            if (chat.messages.lastOrNull() === m && !running) list.add(R.string.regenerate)
+            if (last === m && !running) list.add(R.string.regenerate)
         }
         if (!running) list.addAll(listOf(R.string.delete_message, R.string.fork_here))
         return list
     }
 
+    private fun actionsFor(m: Message) = actionsFor(m, chat.messages.lastOrNull(), Generator.runningChat != null)
+
     private fun runAction(m: Message, action: Int) {
+        // The list may show a moment-old state; only actions that are still possible run.
+        if (action !in actionsFor(m)) return
         when (action) {
             R.string.edit_resend -> editMessage(m)
-            R.string.copy -> { Ui.copy(this, if (m.isUser) m.text else m.text); Ui.announce(input, str(R.string.copied)) }
+            R.string.copy -> { Ui.copy(this, m.text); Ui.announce(input, str(R.string.copied)) }
             R.string.share -> Ui.share(this, m.text)
-            R.string.read_aloud -> Ui.announceLong(input, Markdown.plain(m.text))
-            R.string.save_as_text -> saveAs(safeName(chat.title) + ".txt", Markdown.plain(m.text))
+            R.string.read_aloud -> Ui.announceLong(input, plainOf(m))
+            R.string.save_as_text -> saveAs(safeName(chat.title) + ".txt", plainOf(m))
             R.string.save_as_markdown -> saveAs(safeName(chat.title) + ".md", m.text)
             R.string.copy_thinking -> { Ui.copy(this, m.thinking); Ui.announce(input, str(R.string.copied)) }
             R.string.regenerate -> regenerate(m)
             R.string.delete_message -> Ui.confirm(this, str(R.string.delete_message_q), str(R.string.cannot_undo), str(R.string.delete)) {
                 if (Generator.runningChat != null) return@confirm
                 chat.messages.remove(m)
-                m.files.forEach { f -> if (chat.messages.none { o -> o.files.any { it.path == f.path } }) f.file().delete() }
+                val others = chat.messages.flatMap { it.files }.map { it.path }.toSet()
+                val gone = m.files.filter { it.path !in others }.map { it.file() }
+                if (gone.isNotEmpty()) Generator.io { gone.forEach { it.delete() } }
                 ChatStore.save(chat)
                 rebuild()
                 Ui.announce(input, str(R.string.message_deleted))
@@ -530,31 +995,38 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             .setNegativeButton(l(R.string.close), null).show()
     }
 
-    /** A new chat that holds a copy of this chat up to the chosen message. */
+    /** A new chat that holds a copy of this chat up to the chosen message. Files are copied in the background. */
     private fun fork(m: Message) {
         val idx = chat.messages.indexOf(m)
         if (idx < 0) return
         val n = Chat(title = str(R.string.fork_title, titleText()), model = chat.model, webSearch = chat.webSearch, profile = chat.profile)
-        chat.messages.subList(0, idx + 1).filter { it.state != "error" }.forEach { old ->
-            val copy = Message.from(old.toJson())
-            val files = copy.files.map { f ->
-                val src = f.file()
-                if (src.exists()) {
-                    val dst = java.io.File(ChatStore.attachDir, java.util.UUID.randomUUID().toString() + "." + src.extension)
-                    try { src.copyTo(dst); f.copy(path = dst.path) } catch (e: Exception) { f }
-                } else f
+        val source = chat.messages.subList(0, idx + 1).filter { it.state != "error" }.map { it.toJson() }
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                source.forEach { json ->
+                    val copy = Message.from(json)
+                    val files = copy.files.map { f ->
+                        val src = f.file()
+                        if (src.exists()) {
+                            val dst = java.io.File(ChatStore.attachDir, java.util.UUID.randomUUID().toString() + "." + src.extension)
+                            try { src.copyTo(dst); f.copy(path = dst.path) } catch (e: Exception) { f }
+                        } else f
+                    }
+                    n.messages.add(
+                        Message(
+                            role = copy.role, text = copy.text, files = files.toMutableList(), thinking = copy.thinking, model = copy.model,
+                            state = if (copy.state == "summary") "summary" else "ok", inTokens = copy.inTokens, outTokens = copy.outTokens,
+                            cost = copy.cost, estimated = copy.estimated
+                        )
+                    )
+                }
             }
-            n.messages.add(
-                Message(
-                    role = copy.role, text = copy.text, files = files.toMutableList(), thinking = copy.thinking, model = copy.model,
-                    state = if (copy.state == "summary") "summary" else "ok", inTokens = copy.inTokens, outTokens = copy.outTokens,
-                    cost = copy.cost, estimated = copy.estimated
-                )
-            )
+            if (isDestroyed) return@launch
+            ChatStore.save(n)
+            openChat(n)
+            Ui.announce(input, str(R.string.fork_done))
+            titleView.post { titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
         }
-        ChatStore.save(n)
-        Ui.toast(this, str(R.string.fork_done))
-        startActivity(Intent(this, ChatActivity::class.java).putExtra(EXTRA_ID, n.id))
     }
 
     private fun usageText(m: Message): String {
@@ -593,7 +1065,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                         if (it.isNotBlank()) {
                             chat.title = it.trim()
                             if (chat.messages.isNotEmpty()) ChatStore.save(chat)
-                            title = Text.span(titleText(), c = this)
+                            showTitle()
                             Ui.announce(input, str(R.string.renamed))
                         }
                     }
@@ -605,9 +1077,8 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                     R.string.save_chat_text -> saveAs(safeName(chat.title) + ".txt", Markdown.plain(exportChat()))
                     R.string.share_chat -> Ui.share(this, Markdown.plain(exportChat()))
                     R.string.delete_chat -> Ui.confirm(this, str(R.string.delete_chat_q), str(R.string.cannot_undo), str(R.string.delete)) {
-                        if (Generator.isRunning(chat.id)) Generator.stop()
-                        ChatStore.delete(chat)
-                        finish()
+                        deleteChat(chat)
+                        Ui.announce(input, str(R.string.chat_deleted))
                     }
                 }
             }
@@ -631,16 +1102,17 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         }
         Ui.announce(input, str(R.string.summarizing))
         Generator.summarize(chat) { n, err ->
+            if (isDestroyed) return@summarize
             if (n != null) {
-                Ui.toast(this, str(R.string.summary_ready))
-                startActivity(Intent(this, ChatActivity::class.java).putExtra(EXTRA_ID, n.id))
-                finish()
+                openChat(n)
+                Ui.announce(input, str(R.string.summary_ready))
+                titleView.post { titleView.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null) }
             } else Ui.dialog(this).setTitle(l(R.string.summary_failed)).setMessage(Text.span(err ?: "", c = this))
                 .setPositiveButton(l(R.string.close), null).show()
         }
     }
 
-    // ---------- list ----------
+    // ---------- message list ----------
 
     private fun isNearEnd(): Boolean {
         val lm = list.layoutManager as LinearLayoutManager
@@ -651,84 +1123,116 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         if (adapter.itemCount > 0) list.scrollToPosition(adapter.itemCount - 1)
     }
 
-    private fun rebuild() {
-        val list = buildItems()
+    /**
+     * Builds the list in the background and hands it to the adapter, which only changes the rows
+     * that really changed. Markdown is parsed once per message and kept.
+     */
+    private fun rebuild(scrollToEnd: Boolean = false) {
+        buildJob?.cancel()
+        val snapshot = Snapshot(
+            chat = chat,
+            messages = chat.messages.toList(),
+            running = Generator.runningReply,
+            busy = Generator.runningChat != null,
+            open = expandedThinking.toSet()
+        )
+        buildJob = lifecycleScope.launch {
+            val items = withContext(Dispatchers.Default) { buildItems(snapshot) }
+            if (snapshot.chat !== chat) return@launch
+            adapter.submitList(items) { if (scrollToEnd) scrollToEnd() }
+        }
+    }
+
+    private class Snapshot(val chat: Chat, val messages: List<Message>, val running: Message?, val busy: Boolean, val open: Set<String>)
+
+    /**
+     * One row of the message list. [text] is ready to show, with language marks already in place.
+     * [sig] holds everything else a row's look depends on, so the list can tell when to redraw it.
+     */
+    class Item(val type: Int, val msg: Message?, val text: CharSequence = "", val extra: String = "", val sig: String = "") {
+        var key: String = ""
+        val plain: String by lazy { text.toString() }
+    }
+
+    private fun buildItems(s: Snapshot): List<Item> {
+        val out = mutableListOf<Item>()
+        if (s.messages.isEmpty()) {
+            out.add(Item(T_TEXT, null, Text.span(str(R.string.chat_empty), c = this)))
+        } else {
+            val last = s.messages.lastOrNull()
+            s.messages.forEach { m ->
+                val acts = actionsFor(m, last, s.busy).joinToString(",")
+                if (m.isUser) {
+                    val head = if (m.state == "summary") str(R.string.summary_heading) else str(R.string.you)
+                    out.add(Item(T_HEADER, m, Text.span(head, c = this), sig = acts))
+                    if (m.state == "summary") {
+                        addBlocks(out, m, m.text.substringAfter("\n\n", m.text), acts)
+                    } else {
+                        m.text.split(paragraphBreak).filter { it.isNotBlank() }.forEach {
+                            out.add(Item(T_TEXT, m, Text.spanAuto(it.trim()), sig = acts))
+                        }
+                    }
+                    if (m.files.isNotEmpty()) {
+                        out.add(Item(T_TEXT, m, Text.span(str(R.string.attachments_list, m.files.joinToString(", ") { it.name }), c = this), sig = acts))
+                        val unsent = m.files.filter { !it.sent }
+                        if (unsent.isNotEmpty()) out.add(Item(T_NOTE, m, Text.span(resources.getQuantityString(R.plurals.files_not_sent, unsent.size, unsent.size), c = this), sig = acts))
+                    }
+                    out.add(Item(T_OPTIONS, m, sig = acts))
+                } else {
+                    val label = if (m.model != null) str(R.string.reply_with_model, Providers.label(m.model)) else str(R.string.reply)
+                    out.add(Item(T_HEADER, m, Text.span(label, c = this), sig = acts))
+                    if (m === s.running) {
+                        out.add(Item(T_STREAM, m))
+                        return@forEach
+                    }
+                    if (m.thinking.isNotBlank()) {
+                        val open = m.id in s.open
+                        out.add(Item(T_THINKING, m, extra = if (open) "open" else "closed", sig = acts))
+                        if (open) {
+                            m.thinking.split(paragraphBreak).filter { it.isNotBlank() }.forEach {
+                                out.add(Item(T_TEXT, m, Text.spanAuto(it.trim()), extra = "thinking", sig = acts))
+                            }
+                        }
+                    }
+                    if (m.state == "error") {
+                        out.add(Item(T_ERROR, m, Text.span(m.text, c = this), sig = acts + "|" + m.errorDetail.isNotBlank()))
+                        return@forEach
+                    }
+                    addBlocks(out, m, m.text, acts)
+                    if (m.state == "stopped") out.add(Item(T_NOTE, m, Text.span(str(R.string.reply_cut), c = this), sig = acts))
+                    if (m.inTokens > 0 || m.outTokens > 0) out.add(Item(T_NOTE, m, Text.span(usageText(m), c = this), "usage", acts))
+                    out.add(Item(T_OPTIONS, m, sig = acts))
+                }
+            }
+        }
         val seen = HashMap<String, Int>()
-        list.forEach { item ->
-            val base = (item.msg?.id ?: "chat") + ":" + item.type
+        out.forEach { item ->
+            // The thinking header keeps one key whether it is open or closed, so its row stays put and keeps focus.
+            val base = (item.msg?.id ?: "chat") + ":" + item.type + if (item.type == T_THINKING) "" else ":" + item.extra
             val n = seen.getOrDefault(base, 0)
             seen[base] = n + 1
             item.key = "$base:$n"
         }
-        adapter.items = list
-        adapter.notifyDataSetChanged()
-    }
-
-    class Item(val type: Int, val msg: Message? = null, val text: CharSequence = "", val extra: String = "", val auto: Boolean = false) {
-        /** Set after the list is built: message id plus place inside the message, so the list keeps focus steady. */
-        var key: String = ""
-    }
-
-    private fun buildItems(): List<Item> {
-        val out = mutableListOf<Item>()
-        if (chat.messages.isEmpty()) {
-            out.add(Item(T_TEXT, text = str(R.string.chat_empty)))
-            return out
-        }
-        val running = Generator.runningReply
-        chat.messages.forEach { m ->
-            if (m.isUser) {
-                val head = if (m.state == "summary") str(R.string.summary_heading) else str(R.string.you)
-                out.add(Item(T_HEADER, m, head))
-                if (m.state == "summary") {
-                    addBlocks(out, m, m.text.substringAfter("\n\n", m.text))
-                } else {
-                    m.text.split(Regex("\n\\s*\n")).filter { it.isNotBlank() }.forEach { out.add(Item(T_TEXT, m, it.trim(), auto = true)) }
-                }
-                if (m.files.isNotEmpty()) {
-                    out.add(Item(T_TEXT, m, str(R.string.attachments_list, m.files.joinToString(", ") { it.name })))
-                    val unsent = m.files.filter { !it.sent }
-                    if (unsent.isNotEmpty()) out.add(Item(T_NOTE, m, resources.getQuantityString(R.plurals.files_not_sent, unsent.size, unsent.size)))
-                }
-                out.add(Item(T_OPTIONS, m))
-            } else {
-                val label = if (m.model != null) str(R.string.reply_with_model, Providers.label(m.model)) else str(R.string.reply)
-                out.add(Item(T_HEADER, m, label))
-                if (m === running) {
-                    out.add(Item(T_STREAM, m))
-                    return@forEach
-                }
-                if (m.thinking.isNotBlank()) {
-                    out.add(Item(T_THINKING, m))
-                    if (m.id in expandedThinking) {
-                        m.thinking.split(Regex("\n\\s*\n")).filter { it.isNotBlank() }.forEach { out.add(Item(T_TEXT, m, it.trim(), auto = true)) }
-                    }
-                }
-                if (m.state == "error") {
-                    out.add(Item(T_ERROR, m, m.text))
-                    return@forEach
-                }
-                addBlocks(out, m, m.text)
-                if (m.state == "stopped") out.add(Item(T_NOTE, m, str(R.string.reply_cut)))
-                if (m.inTokens > 0 || m.outTokens > 0) out.add(Item(T_NOTE, m, usageText(m), "usage"))
-                out.add(Item(T_OPTIONS, m))
-            }
-        }
         return out
     }
 
-    private fun addBlocks(out: MutableList<Item>, m: Message, text: String) {
-        Markdown.parse(text).forEach { b ->
+    private val paragraphBreak = Regex("\n\\s*\n")
+
+    private fun addBlocks(out: MutableList<Item>, m: Message, text: String, acts: String) {
+        blocksOf(m, text).forEach { b ->
             when (b) {
-                is Block.Heading -> out.add(Item(T_MD_HEADING, m, b.text, b.level.toString(), true))
-                is Block.Paragraph -> out.add(Item(T_TEXT, m, b.text, auto = true))
-                is Block.Item -> out.add(Item(T_LIST, m, b.text, b.marker + "|" + b.depth, true))
-                is Block.Quote -> out.add(Item(T_QUOTE, m, b.text, auto = true))
-                is Block.Code -> out.add(Item(T_CODE, m, b.code, b.lang))
+                is Block.Heading -> out.add(Item(T_MD_HEADING, m, Text.spanAuto(b.text), b.level.toString(), acts))
+                is Block.Paragraph -> out.add(Item(T_TEXT, m, Text.spanAuto(b.text), sig = acts))
+                is Block.Item -> {
+                    val shown = SpannableStringBuilder(if (b.marker == "•") "•  " else "${b.marker}  ").append(b.text)
+                    out.add(Item(T_LIST, m, Text.spanAuto(shown), b.marker + "|" + b.depth, acts))
+                }
+                is Block.Quote -> out.add(Item(T_QUOTE, m, Text.spanAuto(b.text), sig = acts))
+                is Block.Code -> out.add(Item(T_CODE, m, b.code, b.lang, acts))
                 is Block.Table -> {
-                    out.add(Item(T_NOTE, m, resources.getQuantityString(R.plurals.table_rows, b.rows.size, b.header.size, b.rows.size)))
+                    out.add(Item(T_NOTE, m, Text.span(resources.getQuantityString(R.plurals.table_rows, b.rows.size, b.header.size, b.rows.size), c = this), sig = acts))
                     b.rows.forEachIndexed { i, r ->
-                        val sb = android.text.SpannableStringBuilder()
+                        val sb = SpannableStringBuilder()
                         sb.append(str(R.string.table_row_n, i + 1)).append("\n")
                         r.forEachIndexed { ci, cell ->
                             val h = b.header.getOrNull(ci)
@@ -736,26 +1240,27 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                             sb.append(cell)
                             if (ci < r.size - 1) sb.append("\n")
                         }
-                        out.add(Item(T_TABLE_ROW, m, sb, auto = true))
+                        out.add(Item(T_TABLE_ROW, m, Text.spanAuto(sb), sig = acts))
                     }
                 }
             }
         }
     }
 
-    inner class MessagesAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-        var items: List<Item> = emptyList()
-
+    inner class MessagesAdapter : ListAdapter<Item, RecyclerView.ViewHolder>(object : DiffUtil.ItemCallback<Item>() {
+        override fun areItemsTheSame(a: Item, b: Item) = a.key == b.key && a.type == b.type
+        override fun areContentsTheSame(a: Item, b: Item) =
+            a.type != T_STREAM && a.msg === b.msg && a.extra == b.extra && a.sig == b.sig && a.plain == b.plain
+    }) {
         init {
             setHasStableIds(true)
         }
 
-        override fun getItemId(position: Int): Long = items[position].key.hashCode().toLong() * 31 + items[position].type
+        override fun getItemId(position: Int): Long = getItem(position).key.hashCode().toLong() * 31 + getItem(position).type
 
         inner class H(v: View) : RecyclerView.ViewHolder(v)
 
-        override fun getItemCount() = items.size
-        override fun getItemViewType(position: Int) = items[position].type
+        override fun getItemViewType(position: Int) = getItem(position).type
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val c = parent.context
@@ -764,12 +1269,13 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 T_CODE, T_ERROR -> Ui.vertical(c)
                 else -> Ui.text(c, "")
             }
-            v.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            v.layoutParams = if (viewType == T_OPTIONS) RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            else RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             return H(v)
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-            val it = items[position]
+            val it = getItem(position)
             if (payloads.isNotEmpty() && it.type == T_STREAM) {
                 bindStream(holder.itemView as TextView, it.msg!!)
                 return
@@ -778,12 +1284,13 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         }
 
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            val it = items[position]
+            val it = getItem(position)
             val v = holder.itemView
             val c = v.context
             when (it.type) {
                 T_HEADER -> (v as TextView).apply {
-                    text = Text.span(it.text, c = c)
+                    reset(this)
+                    text = it.text
                     setTypeface(null, Typeface.BOLD)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * Ui.textScale())
                     setTextColor(ContextCompat.getColor(c, R.color.brand))
@@ -791,7 +1298,8 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                     ViewCompat.setAccessibilityHeading(this, true)
                 }
                 T_MD_HEADING -> (v as TextView).apply {
-                    text = Text.spanAuto(it.text)
+                    reset(this)
+                    text = it.text
                     setTypeface(null, Typeface.BOLD)
                     val level = it.extra.toIntOrNull() ?: 2
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, (if (level <= 1) 21f else if (level == 2) 19f else 17f) * Ui.textScale())
@@ -800,12 +1308,12 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 }
                 T_TEXT, T_QUOTE, T_TABLE_ROW, T_NOTE -> (v as TextView).apply {
                     reset(this)
-                    text = if (it.auto) Text.spanAuto(it.text) else Text.span(it.text, c = c)
+                    text = it.text
                     if (it.type == T_NOTE) setTypeface(null, Typeface.ITALIC)
                     if (it.type == T_QUOTE) {
                         setPadding(c.dp(16), c.dp(6), c.dp(4), c.dp(6))
                         setTypeface(null, Typeface.ITALIC)
-                        contentDescription = Text.span(str(R.string.quote_prefix, it.text.toString()), c = c)
+                        contentDescription = Text.span(str(R.string.quote_prefix, it.plain), c = c)
                     }
                     if (it.type == T_TABLE_ROW) setBackgroundColor(ContextCompat.getColor(c, R.color.card_bg))
                     Ui.links(this)
@@ -815,25 +1323,26 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                     val parts = it.extra.split("|")
                     val marker = parts[0]
                     val depth = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                    val sb = android.text.SpannableStringBuilder(if (marker == "•") "•  " else "$marker  ").append(it.text)
-                    text = Text.spanAuto(sb)
+                    text = it.text
                     setPadding(c.dp(12 + depth * 16), c.dp(3), c.dp(4), c.dp(3))
-                    if (marker == "•") contentDescription = Text.spanAuto(android.text.SpannableStringBuilder(it.text))
+                    // A bullet sign is not read out; numbers are.
+                    if (marker == "•") contentDescription = Text.spanAuto(it.plain.removePrefix("•").trim())
                     Ui.links(this)
                 }
                 T_STREAM -> bindStream(v as TextView, it.msg!!)
                 T_THINKING -> (v as TextView).apply {
                     reset(this)
                     val m = it.msg!!
-                    val open = m.id in expandedThinking
+                    val open = it.extra == "open"
                     setTypeface(null, Typeface.BOLD)
                     minHeight = c.dp(48)
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
-                        if (m.id in expandedThinking) expandedThinking.remove(m.id) else expandedThinking.add(m.id)
+                        val nowOpen = m.id !in expandedThinking
+                        if (nowOpen) expandedThinking.add(m.id) else expandedThinking.remove(m.id)
                         rebuild()
-                        Ui.announce(input, str(if (m.id in expandedThinking) R.string.state_expanded else R.string.state_collapsed))
+                        if (android.os.Build.VERSION.SDK_INT < 30) Ui.announce(input, str(if (nowOpen) R.string.state_expanded else R.string.state_collapsed))
                     }
                     Ui.expandable(this, str(R.string.thinking_section), open)
                 }
@@ -842,19 +1351,26 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 T_OPTIONS -> {
                     val b = v as MaterialButton
                     val m = it.msg!!
-                    b.layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                     Ui.setLabel(b, str(if (m.isUser) R.string.message_options else R.string.reply_options))
                     b.setOnClickListener { messageOptions(m) }
                 }
             }
-            it.msg?.let { m -> if (it.type != T_OPTIONS && it.type != T_STREAM) bindActions(v, m) }
+            val m = it.msg
+            if (m != null && it.type != T_OPTIONS && it.type != T_STREAM) bindActions(v, m, it.sig)
+            else clearActions(v)
+        }
+
+        private fun clearActions(v: View) {
+            @Suppress("UNCHECKED_CAST")
+            (v.getTag(R.id.tag_actions) as? List<Int>)?.forEach { ViewCompat.removeAccessibilityAction(v, it) }
+            v.setTag(R.id.tag_actions, null)
         }
 
         /** The message's actions also go into the screen reader's actions menu on every part of the message. */
-        private fun bindActions(v: View, m: Message) {
-            @Suppress("UNCHECKED_CAST")
-            (v.getTag(R.id.tag_actions) as? List<Int>)?.forEach { ViewCompat.removeAccessibilityAction(v, it) }
-            val ids = actionsFor(m).map { a -> ViewCompat.addAccessibilityAction(v, l(a)) { _, _ -> runAction(m, a); true } }
+        private fun bindActions(v: View, m: Message, sig: String) {
+            clearActions(v)
+            val acts = sig.substringBefore("|").split(",").mapNotNull { it.toIntOrNull() }
+            val ids = acts.map { a -> ViewCompat.addAccessibilityAction(v, l(a)) { _, _ -> runAction(m, a); true } }
             v.setTag(R.id.tag_actions, ids)
         }
 
@@ -876,14 +1392,22 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         }
 
         private fun bindStream(t: TextView, m: Message) {
-            reset(t)
+            if (t.getTag(R.id.tag_stream) != true) {
+                reset(t)
+                t.setTag(R.id.tag_stream, true)
+            }
             val shown = when {
                 m.text.isNotEmpty() -> m.text
                 m.thinking.isNotEmpty() -> str(R.string.thinking_now)
                 else -> str(R.string.writing_now)
             }
-            // No live region here: the reply is read once, when it is complete.
+            // No live region here: nothing is read while the reply is being written.
             t.text = if (m.text.isNotEmpty()) shown else Text.span(shown, c = t.context)
+        }
+
+        override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+            holder.itemView.setTag(R.id.tag_stream, null)
+            super.onViewRecycled(holder)
         }
 
         private fun bindCode(box: LinearLayout, it: Item) {
@@ -893,12 +1417,13 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             box.setPadding(c.dp(8), c.dp(8), c.dp(8), c.dp(8))
             (box.layoutParams as? ViewGroup.MarginLayoutParams)?.setMargins(0, c.dp(6), 0, c.dp(6))
             val lang = it.extra
-            val langName = if (lang.isBlank()) "" else lang
-            box.addView(Ui.text(c, if (langName.isEmpty()) str(R.string.code_block) else str(R.string.code_block_lang, langName), 14f).apply {
+            box.addView(Ui.text(c, if (lang.isEmpty()) str(R.string.code_block) else str(R.string.code_block_lang, lang), 14f).apply {
                 setTypeface(null, Typeface.BOLD)
             })
+            val codeText = it.plain
             val code = TextView(c).apply {
-                text = it.text.toString()
+                Ui.light(this)
+                text = codeText
                 typeface = Typeface.MONOSPACE
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f * Ui.textScale())
                 setTextIsSelectable(false)
@@ -912,8 +1437,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             }
             box.addView(hs)
             val row = Ui.row(c)
-            val codeText = it.text.toString()
-            val label = if (langName.isEmpty()) str(R.string.code_generic) else langName
+            val label = if (lang.isEmpty()) str(R.string.code_generic) else lang
             row.addView(Ui.smallButton(c, str(R.string.copy_code, label)) {
                 Ui.copy(c, codeText); Ui.announce(input, str(R.string.code_copied))
             })

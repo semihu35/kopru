@@ -19,6 +19,7 @@ object Errors {
                 ErrKind.BAD_REQUEST -> R.string.err_bad_request
                 ErrKind.TIMEOUT -> R.string.err_timeout
                 ErrKind.BLOCKED -> R.string.err_blocked
+                ErrKind.TERMS -> R.string.err_terms
                 ErrKind.CANCELED -> R.string.reply_stopped
                 ErrKind.UNKNOWN -> R.string.err_unknown
             }
@@ -34,6 +35,7 @@ object Errors {
             ErrKind.LIMIT -> R.string.short_limit
             ErrKind.TIMEOUT -> R.string.short_timeout
             ErrKind.IMAGE -> R.string.short_image
+            ErrKind.TERMS -> R.string.short_terms
             else -> R.string.short_busy
         }
     )

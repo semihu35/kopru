@@ -6,7 +6,7 @@ Köprü, yapay zekâ modelleriyle kendi API anahtarınızı kullanarak sohbet et
 
 Uygulamanın çıkış noktası erişilebilirlik. Ekran okuyucuyla kullanılan birçok sohbet uygulamasında arayüz farklı dillerde okunuyor, düğmeler adsız kalıyor ya da gelen yanıt her kelimede araya giriyor. Klavyenin sesle yazma özelliği bazı uygulamalarda açılır açılmaz kapanıyor. Köprü bu sorunlar yaşanmasın diye sıfırdan yazıldı.
 
-Uygulamadaki her düğmenin bir adı var. Başlıklar başlık olarak, açılır kapanır bölümler açık ya da kapalı olarak bildiriliyor. Metinler, ekran okuyucunun doğru sesi seçebilmesi için dilleriyle birlikte işaretleniyor. Yanıtlar parça parça gezilebiliyor ve bitince bir kez okunuyor. Uygulama TalkBack başta olmak üzere Android'in standart erişilebilirlik altyapısını kullanan ekran okuyucularla çalışacak biçimde hazırlandı.
+Uygulamadaki her düğmenin bir adı var. Başlıklar başlık olarak, açılır kapanır bölümler açık ya da kapalı olarak bildiriliyor. Telefonun dilinden farklı dildeki metinler, ekran okuyucunun doğru sesi seçebilmesi için dilleriyle birlikte işaretleniyor. Yanıtlar hiçbir zaman kendiliğinden okunmuyor; bitince yalnızca "Yanıt tamamlandı" deniyor ve yanıtı parça parça kendiniz geziyorsunuz. Sohbet geçmişi ve diğer ekranlar, bilinen yapay zekâ sohbet uygulamalarında olduğu gibi soldan açılan gezinme menüsünde duruyor. Uygulama TalkBack başta olmak üzere Android'in standart erişilebilirlik altyapısını kullanan ekran okuyucularla çalışacak biçimde hazırlandı.
 
 ## Ne yapar
 

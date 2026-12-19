@@ -1,82 +1,73 @@
 package com.semihuzunoglu.kopru
 
+import android.os.Build
 import android.os.Bundle
-import android.view.View
-import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Help, in sections that open and close. Each section title is a heading and a button;
- * screen readers say whether it is open or closed.
+ * screen readers say whether it is expanded or collapsed. The text is prepared in the
+ * background once; opening a section only adds its rows below the title.
  */
 class HelpActivity : BaseActivity() {
-    private class Section(val title: String, val header: TextView, val content: LinearLayout, var open: Boolean = false)
+    private class Section(val title: CharSequence, val rows: List<Row>)
 
-    private val sections = mutableListOf<Section>()
+    private var intro: List<Row> = emptyList()
+    private var sections: List<Section> = emptyList()
+    private val open = mutableSetOf<Int>()
+    private lateinit var adapter: RowsAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         screenTitle(R.string.help)
-        val body = scrollPage().second
-        val text = TextPageActivity.load(this, "help")
-        var current: LinearLayout = body
-        var first = true
-        TextPageActivity.blocks(text).forEach { b ->
-            when {
-                first && b.startsWith("# ") && !b.startsWith("## ") -> {
-                    body.addView(Ui.heading(this, b.removePrefix("# ").trim(), 1))
-                    first = false
-                }
-                b.startsWith("## ") -> {
-                    first = false
-                    val title = b.removePrefix("## ").trim()
-                    val header = Ui.text(this, title, 18f).apply {
-                        minHeight = dp(52)
-                        isClickable = true
-                        isFocusable = true
-                        setTypeface(typeface, android.graphics.Typeface.BOLD)
-                        setBackgroundResource(android.R.drawable.list_selector_background)
-                    }
-                    val content = Ui.vertical(this).apply {
-                        visibility = View.GONE
-                        setPadding(dp(8), 0, 0, dp(8))
-                    }
-                    val s = Section(title, header, content)
-                    header.setOnClickListener { toggle(s) }
-                    Ui.expandable(header, title, false)
-                    sections.add(s)
-                    body.addView(header)
-                    body.addView(content)
-                    current = content
-                }
-                else -> {
-                    first = false
-                    TextPageActivity.addBlock(this, current, b.replaceFirst("### ", "## "))
-                }
+        adapter = rowsPage()
+        savedInstanceState?.getIntegerArrayList("open")?.let { open.addAll(it) }
+        lifecycleScope.launch {
+            withContext(Dispatchers.Default) { parse() }
+            render()
+        }
+    }
+
+    private fun parse() {
+        val introRows = mutableListOf<Row>()
+        val secs = mutableListOf<Pair<CharSequence, MutableList<Row>>>()
+        TextPageActivity.blocks(TextPageActivity.load(this, "help")).forEachIndexed { i, b ->
+            if (b.startsWith("## ")) {
+                secs.add(Text.span(b.removePrefix("## ").trim(), c = this) to mutableListOf())
+            } else {
+                val target = secs.lastOrNull()?.second ?: introRows
+                val block = if (secs.isEmpty()) b else b.replaceFirst("### ", "## ")
+                target.addAll(TextPageActivity.rows(this, "help", i, block))
             }
         }
-        if (savedInstanceState != null) {
-            val open = savedInstanceState.getIntegerArrayList("open") ?: arrayListOf()
-            open.forEach { i -> sections.getOrNull(i)?.let { set(it, true) } }
+        intro = introRows
+        sections = secs.map { Section(it.first, it.second) }
+    }
+
+    private fun render() {
+        val list = mutableListOf<Row>()
+        list.addAll(intro)
+        sections.forEachIndexed { i, s ->
+            list.add(Row.expand("sec:$i", s.title, i in open) { toggle(i) })
+            if (i in open) list.addAll(s.rows)
         }
+        adapter.submitList(list)
     }
 
-    private fun set(s: Section, open: Boolean) {
-        s.open = open
-        s.content.visibility = if (open) View.VISIBLE else View.GONE
-        Ui.expandable(s.header, s.title, open)
-    }
-
-    private fun toggle(s: Section) {
-        set(s, !s.open)
-        // Android 11 and later report the new state by themselves; older versions get a short announcement.
-        if (android.os.Build.VERSION.SDK_INT < 30) {
-            Ui.announce(s.header, str(if (s.open) R.string.state_expanded else R.string.state_collapsed))
+    private fun toggle(i: Int) {
+        if (!open.remove(i)) open.add(i)
+        render()
+        // Android 11 and later report the new state by themselves.
+        if (Build.VERSION.SDK_INT < 30) {
+            window.decorView.let { Ui.announce(it, str(if (i in open) R.string.state_expanded else R.string.state_collapsed)) }
         }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putIntegerArrayList("open", ArrayList(sections.indices.filter { sections[it].open }))
+        outState.putIntegerArrayList("open", ArrayList(open))
     }
 }

@@ -84,8 +84,8 @@ class SplashActivity : AppCompatActivity() {
 
     private fun next() {
         if (isFinishing) return
-        val target = if (Prefs.language.isEmpty()) LanguageActivity::class.java else MainActivity::class.java
-        val i = Intent(this, target)
+        val target = if (Prefs.language.isEmpty()) LanguageActivity::class.java else ChatActivity::class.java
+        val i = Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (intent.getBooleanExtra(ShareActivity.EXTRA_SHARED, false)) i.putExtra(ShareActivity.EXTRA_SHARED, true)
         startActivity(i)
         finish()

@@ -11,20 +11,35 @@ Köprü connects you to AI services with your own API key. The app has no server
 To get started:
 
 - Get an API key from the website of the service you want to use.
-- In Settings, open Providers, pick the service and type or paste the key into the API key box.
+- Press Open navigation menu at the top left, open Settings, then Providers, pick the service and type or paste the key into the API key box.
 - Press Save, then Test the connection. If it works, the service's models are listed.
 - Go back to Settings and choose a model with the Default model button.
-- On the main screen, press New chat, type your message and press Send.
+- When the app opens you land on a new chat right away. Type your message and press Send.
 
 You can open a chat before entering a key, but you cannot send messages. If you try, the app points you to the providers.
 
-## Main screen
+## Main screen and navigation menu
 
-At the top of the main screen is the New chat button. Below it are the Settings, Help, About and Privacy policy buttons.
+Köprü opens on the chat screen. As in the well-known AI chat apps, your chat history and the other screens are in the navigation menu on the left.
 
-Typing in the search box below them filters your chats. The search looks at chat titles and inside messages. It ignores Turkish accents, so typing s instead of ş still finds the chat. The number of chats found is read out.
+At the top of the screen there are three items:
 
-Below the search box is the chat list. Each row reads the chat name and the date it was last used. Pinned chats stay at the top. Double-tap a row to open the chat. The More options button next to each row lets you pin, rename or delete the chat. The same menu opens with a long press on the row.
+- Open navigation menu: the button at the top left. It opens the menu.
+- The chat name: read as a heading. A new chat says New chat.
+- New chat: the button at the top right. It opens an empty chat. If the open chat is already empty, you stay in it.
+
+When the menu opens, your screen reader says Navigation menu and focus moves to the first item in the menu, the New chat button. While the menu is open, the chat behind it is hidden from the screen reader, so swiping only moves through the menu. The back gesture or back button closes the menu first. When the menu closes, focus returns to the Open navigation menu button. If you opened a chat from the menu, focus goes to that chat's name instead.
+
+From top to bottom, the menu has:
+
+- The New chat button.
+- The Search chats box: chats are filtered as you type. The search looks at chat titles and inside messages. It ignores Turkish accents, so typing s instead of ş still finds the chat. The number of chats found is read out.
+- The chat list: each row reads the chat name and the date it was last used. Pinned chats stay at the top and their row says pinned. The chat that is open right now is read as selected. Double-tap a row to open the chat; the menu closes.
+- The Settings, Instruction profiles, Back up and restore, Help, About and Privacy policy buttons.
+
+There are two ways to pin, rename or delete a chat. While on its row, open your screen reader's actions menu and pick Pin, Rename or Delete chat. Or long-press the row and the same choices come up in a window.
+
+Text you typed but did not send in a chat, and files you attached, are not lost when you move to another chat. When you come back, they are waiting in the message box. These drafts are kept while the app stays open.
 
 ## Providers and API keys
 
@@ -41,7 +56,7 @@ Each button on the Providers screen tells you the provider's name and its state:
 
 The usual way to get a key: sign up on the service's website, find the API or API keys section in your account settings, create a new key and copy it. Some services give free usage, others ask you to add credit.
 
-- EVREN: the key and the address are in the EVREN panel you open through e-Devlet. EVREN's address is not published, so the address box starts empty. Type the address from the panel into the box.
+- EVREN: the address box comes filled in. You create the key on the EVREN site after signing in with e-Devlet; EVREN keys start with evren_llm_. You have to accept the terms of use on the site once. If you try to connect before that, Köprü tells you to accept the terms. If the EVREN panel shows a different address, type that one in the address box.
 - OpenRouter: one key gives access to hundreds of models. Models whose names end with free cost nothing.
 - Claude: the key comes from Anthropic's developer console.
 - Gemini: the key comes from Google AI Studio.
@@ -87,17 +102,19 @@ If the switch would go from a free model to a paid one, the app asks first. If y
 
 ## Chat screen
 
-When a chat opens, your screen reader reads its name. The items on the screen, from top to bottom:
+The items on the chat screen, from top to bottom:
 
+- Open navigation menu, the chat name and New chat. See Main screen and navigation menu for details.
 - Model button: tells you which model the chat uses. Press it to open the model screen.
 - Chat options: rename, change model, choose an instruction profile, usage, summarize into a new chat, save the chat as a file, share the chat and delete the chat.
 - Web search switch: shown only for providers that support web search.
+- If no provider is ready yet, a notice and an Open providers button appear here.
 - Messages: the whole chat. See Reading replies for details.
 - Message box.
 - Attach file, Dictate and Send buttons. While a reply is being written, Send becomes Stop.
 - Read last reply button.
 
-The message box never closes, locks or loses focus while you type or while a reply arrives. You can keep writing your next message while you wait.
+The message box never closes, locks or loses focus while you type or while a reply arrives. When you move to another chat from the menu, it stays the same box; only the text inside changes. So the keyboard's voice typing is never cut off. You can keep writing your next message while you wait.
 
 ## Reading replies
 
@@ -113,7 +130,7 @@ Replies are not shown as one long text. Every paragraph, list item and heading i
 - Quotes: read with the word Quote in front.
 - Links: can be opened from your screen reader's links menu.
 
-Screen readers use the right voice when they know a text's language. Köprü marks every piece of interface text as Turkish or English. It also guesses the language of each reply and marks it. When the language is unclear, the reply is left unmarked and your screen reader uses its own default voice.
+Screen readers use the right voice when they know a text's language. Köprü marks text whose language differs from your phone's language as Turkish or English. For example, if your phone is in Turkish and you use the app in English, English text is read with an English voice. Text in the phone's own language is not marked, so the speech engine does not switch voices needlessly on every item and reading stays smooth. Köprü also guesses the language of each reply and marks it by the same rule. When the language is unclear, nothing is marked and your screen reader uses its own default voice.
 
 Each message ends with a single button: Reply options for replies and Message options for your own messages. So when you move through the history, each message adds only one stop.
 
@@ -133,17 +150,17 @@ When a single reply sends a very large amount of text, the app warns you. Long c
 
 ## While a reply is written
 
-While a reply is being written, the screen reader does not try to read every new word. Instead you hear a soft sound every few seconds. You can change it to vibration or turn it off under While a reply is being written in Settings.
+While a reply is being written, the screen reader reads nothing. Instead you hear a soft sound every few seconds. You can change it to vibration or turn it off with the While a reply is being written option in Settings.
 
-When the reply is finished, it is read once in full. This does not move your focus. If you are typing in the message box, you stay there. If you do not want automatic reading, turn off Read the reply aloud when it is finished in Settings. Then you only hear that the reply is ready.
+When the reply is finished, the reply itself is not read. You only hear Response complete. These words are the same whichever model you use. Your focus does not move; if you are typing in the message box, you stay there. You read the reply yourself by moving through the message list, so you decide when and which part you listen to.
 
-The Read last reply button reads the latest reply in the chat again whenever you want.
+To hear the whole reply in one go, press Read last reply. Read aloud in a reply's Reply options menu also reads that reply from the start. Very long replies are read without being cut off either way; the app splits the reply at paragraph and sentence ends and hands the parts to the screen reader in order.
+
+If something goes wrong, or another model takes over, you hear it in one short sentence.
 
 You can stop a reply with the Stop button. Whatever arrived until then is kept.
 
-Very long replies are read without being cut off. The app splits a long reply at paragraph and sentence ends and hands the parts to the screen reader in order, as one reading.
-
-While a reply is being written you can lock the screen or switch to another app; the reply keeps coming. Meanwhile a silent notification shows that a reply is being written. When the reply is finished and the chat is not on screen, a The reply is ready notification arrives. Tapping it opens the chat. If you do not want this notification, turn off Send a notification when a reply is finished in Settings. On Android 13 and later the app asks for notification permission with your first message.
+While a reply is being written you can lock the screen, switch to another app or open another chat from the menu; the reply keeps coming. Meanwhile a silent notification shows that a reply is being written. When the reply is finished and the chat is not on screen, a Response complete notification arrives. Tapping it opens that chat. If you do not want this notification, turn off Send a notification when a reply is finished in Settings. On Android 13 and later the app asks for notification permission with your first message.
 
 ## Typing by voice
 
@@ -177,7 +194,7 @@ Every model can read only a limited amount of text at once. Köprü keeps this l
 
 If some files could not be sent, a window opens and tells you how many did not fit. With Choose and send you can tick the ones you want and send them in a separate message. The number of files not sent is also shown below your message.
 
-As a chat grows, the model reads the whole history again with every message. When a chat gets close to the model's limit, a notice appears at the top of the screen and is read out. Summarize into a new chat writes a detailed summary of the chat and opens a new chat that starts with it. The old chat is not deleted.
+As a chat grows, the model reads the whole history again with every message. When a chat gets close to the model's limit, a notice appears at the top of the screen and is read out. Summarize into a new chat writes a detailed summary of the chat and opens a new chat that starts with it on the same screen. The old chat is not deleted; it stays in the navigation menu.
 
 ## Thinking
 
@@ -203,7 +220,7 @@ If you do not like the last reply, Regenerate gets a new reply to the same messa
 
 Delete this message removes only that message from the chat. The messages after it stay. A deleted message cannot be brought back.
 
-Start a new chat from here copies the chat up to that message into a new chat. The old chat stays as it is. This helps when you want to take a topic in a different direction. The new chat's name ends with branch.
+Start a new chat from here copies the chat up to that message into a new chat. The old chat stays as it is. This helps when you want to take a topic in a different direction. The new chat opens right away on the same screen and its name ends with branch. You can go back to the old chat from the navigation menu.
 
 Replies that failed have Try again, Technical details and Change model buttons below them.
 
@@ -228,7 +245,7 @@ In another app, press Share and choose Köprü. Shared text goes into the messag
 
 An instruction profile is text sent to the model throughout a chat. For example, a profile called Coding could say "Give code with explanations", and one called Short answers could say "Answer briefly, in bullet points".
 
-You manage profiles with the Instruction profiles button in Settings. Add profile lets you type a name and an instruction and save it. Each profile has Edit, Make default and Delete buttons below it. The default profile is chosen automatically for new chats.
+You manage profiles with the Instruction profiles button in the navigation menu or in Settings. Add profile lets you type a name and an instruction and save it. Each profile has Edit, Make default and Delete buttons below it. The default profile is chosen automatically for new chats.
 
 You can change a chat's profile with Instruction profile in the Chat options menu. There is also a No instructions choice there.
 
@@ -238,7 +255,7 @@ If you wrote something in the My instructions box in Köprü 1.0, that text beco
 
 ## Advanced settings
 
-The Advanced settings section in Settings starts collapsed. Tap its title to open it. These settings apply to all chats, and when left empty the model's own default is used.
+The Advanced settings section in Settings starts collapsed. Tap its title to open it. These settings apply to all chats. Each setting is a button that says its current value. For temperature and reply length, type the number in the window that opens and press Save. If you leave the box empty, the model's own default is used.
 
 - Temperature: a number between 0 and 2. A low value gives more consistent replies, a high value more varied ones.
 - Maximum reply length: the most tokens a reply may have. If long replies are cut short, raise this number or leave it empty.
@@ -254,17 +271,17 @@ The app never checks for a new version on its own. It only checks when you press
 
 ## Language, theme and text size
 
-The app asks for a language on first launch. You can change it later in the Language section of Settings. The change applies right away: buttons, messages, error texts and this help all switch to the language you pick. There is no need to restart the app. On Android 13 and later you can also change the app's language in the phone's Settings app.
+The app asks for a language on first launch. You can change it later with the App language button in Settings. This button says the current language; pressing it opens a window where the choices are read one by one and the selected one is read as checked. The change applies right away: buttons, messages, error texts and this help all switch to the language you pick. There is no need to restart the app. On Android 13 and later you can also change the app's language in the phone's Settings app.
 
-In the Theme section you can choose light, dark or the same as the phone. Text size changes the size of messages and buttons.
+With the Theme button you can choose light, dark or the same as the phone. The Text size button changes the size of messages and buttons. Both open the same kind of choice window.
 
 ## Backup and restore
 
-Create a backup file in Settings writes your settings, instruction profiles, provider addresses, fallback order and all your chats to a single file. The attached files themselves are not included; only their names are kept.
+You reach the Back up and restore screen from the navigation menu or from Settings. Its Create a backup file button writes your settings, instruction profiles, provider addresses, fallback order and all your chats to a single file. The attached files themselves are not included; only their names are kept.
 
 If you type a password when creating the backup, the whole file, chats and API keys included, is encrypted with that password. The encryption key is derived from your password; there is no fixed key in the app. So someone who gets the file cannot read anything without the password. If you forget the password, the backup cannot be opened. If you leave the password empty, the backup is not encrypted and holds no API keys at all.
 
-Restore from backup lets you pick the file. If the backup is encrypted, you are asked for the password. Then you get two choices:
+Restore from backup lets you pick the file. Encrypting and decrypting can take a few seconds; the screen does not freeze meanwhile, and you are told when it is done. If the backup is encrypted, you are asked for the password. Then you get two choices:
 
 - Merge: the chats on the phone stay and the ones in the backup are added. If the same chat is in both, the version in the backup is used.
 - Replace: all chats on the phone are deleted and the ones in the backup are loaded. This asks for confirmation.
@@ -284,13 +301,14 @@ Errors from services are turned into plain sentences. The most common ones:
 - The model was not found: the service may have renamed or removed the model. Refresh the models and choose again.
 - This model cannot read images or documents: choose a model that reads images.
 - The chat or the files are too long: summarize the chat and continue in a new one.
+- The EVREN terms of use have not been accepted: sign in to the EVREN site with e-Devlet, accept the terms of use once, then try again.
 
 The Technical details button below an error shows the original message from the service. It is in the service's own language, usually English. It is useful when you describe the problem to the service's support team.
 
 ## Managing chats
 
-Chats are named automatically from the start of your first message. You can change the name from the More options menu on the main screen or from Chat options on the chat screen.
+Chats are named automatically from the start of your first message. You can change the name from the chat row's actions in the navigation menu, from the window that opens when you long-press the row, or from Chat options on the chat screen.
 
-Pin the chats you use often to keep them at the top of the list. Deleted chats cannot be brought back. Delete all chats in Settings removes every chat and attached file from the phone.
+Pin the chats you use often to keep them at the top of the list. Deleted chats cannot be brought back. If you delete the chat that is open, an empty chat takes its place. Delete all chats in Settings removes every chat and attached file from the phone.
 
 Each chat remembers its own model. Changing the model in one chat does not affect the others.

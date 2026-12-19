@@ -15,11 +15,11 @@ import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
-enum class ErrKind { NO_INTERNET, NO_ADDRESS, INSECURE, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, TIMEOUT, BLOCKED, CANCELED, UNKNOWN }
+enum class ErrKind { NO_INTERNET, NO_ADDRESS, INSECURE, KEY, BALANCE, NOT_FOUND, LIMIT, BUSY, TOO_LONG, IMAGE, BAD_REQUEST, TIMEOUT, BLOCKED, TERMS, CANCELED, UNKNOWN }
 
 class ApiException(val kind: ErrKind, val code: Int = 0, val raw: String = "") : Exception(raw) {
     /** Errors where trying another model makes sense. */
-    val canFallback get() = kind in setOf(ErrKind.KEY, ErrKind.BALANCE, ErrKind.NOT_FOUND, ErrKind.LIMIT, ErrKind.BUSY, ErrKind.TIMEOUT, ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST)
+    val canFallback get() = kind in setOf(ErrKind.KEY, ErrKind.BALANCE, ErrKind.NOT_FOUND, ErrKind.LIMIT, ErrKind.BUSY, ErrKind.TIMEOUT, ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST, ErrKind.TERMS)
 }
 
 class Img(val mime: String, val base64: String)
@@ -184,6 +184,7 @@ object Api {
         val msg = extractMessage(body)
         val l = msg.lowercase()
         val kind = when {
+            code == 403 && (body.contains("terms_not_accepted", true) || l.contains("terms")) -> ErrKind.TERMS
             l.contains("context") && (l.contains("length") || l.contains("window") || l.contains("exceed")) -> ErrKind.TOO_LONG
             l.contains("too many tokens") || l.contains("maximum number of tokens") || l.contains("prompt is too long") || l.contains("too large") -> ErrKind.TOO_LONG
             code == 413 -> ErrKind.TOO_LONG

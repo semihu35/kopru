@@ -44,6 +44,20 @@ open class BaseActivity : AppCompatActivity() {
         return scroll to body
     }
 
+    /** A page made of rows in a RecyclerView; only the visible rows exist as views. */
+    fun rowsPage(): RowsAdapter {
+        val adapter = RowsAdapter()
+        val list = RowsAdapter.list(this, adapter)
+        list.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        list.clipToPadding = false
+        fit(list)
+        setContentView(list)
+        return adapter
+    }
+
+    /** Text with the interface language marked when needed. */
+    fun t(s: CharSequence): CharSequence = Text.span(s, c = this)
+
     /** Adds a visible title that is also a heading. */
     fun pageHeading(body: LinearLayout, id: Int) {
         body.addView(Ui.heading(this, str(id), 1))

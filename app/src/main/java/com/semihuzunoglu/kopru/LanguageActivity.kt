@@ -34,7 +34,7 @@ class LanguageActivity : BaseActivity() {
     }
 
     private fun goOn() {
-        val i = Intent(this, MainActivity::class.java)
+        val i = Intent(this, ChatActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (intent.getBooleanExtra(ShareActivity.EXTRA_SHARED, false)) i.putExtra(ShareActivity.EXTRA_SHARED, true)
         startActivity(i)
         finish()

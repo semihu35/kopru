@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2
+
+- Much faster everywhere. Storage, key encryption, backups, file reading and Markdown are handled in the background, so the screen never waits for them. Lists redraw only the rows that changed, and replies are parsed once and kept.
+- Help, About, Privacy policy, Settings and Providers are now light lists that only build the rows on screen.
+- Text is marked with a language only when it differs from the phone's language, so the speech engine no longer switches voices on every item.
+- New navigation menu on the left, as in the well-known AI chat apps: new chat, search, chat history with pinned chats first, and Settings, Instruction profiles, Back up and restore, Help, About and Privacy. Pin, rename and delete are in the screen reader's actions menu on each chat and in a long press. The app now opens straight on a chat.
+- Chats open in place, so the message box stays the same and voice typing is never cut off. Each chat keeps its unsent draft while the app is open.
+- Replies are never read out on their own any more. When a reply is finished you only hear "Response complete". The automatic reading switch is gone; Read last reply and Read aloud stay.
+- Settings use choice windows that say the current value. Backup and restore has its own screen.
+- EVREN's address comes filled in, and the app says clearly when the EVREN terms of use have not been accepted yet.
+- Help, About, Privacy policy and the documents are updated in both languages.
+
 ## 1.1
 
 - Each message now has a single Options button. The same actions are also in the screen reader's actions menu on every part of the message: copy, share, read aloud, save, regenerate, edit, delete and start a new chat from that message.

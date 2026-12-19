@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="backup_and_restore">Yedekle ve geri yükle</string>
+    <string name="empty_is_default">Boş bırakırsanız modelin kendi varsayılanı kullanılır.</string>
+    <string name="err_terms">EVREN kullanım şartları henüz onaylanmamış. EVREN sitesine e-Devlet ile girin, kullanım şartlarını bir kez onaylayın, sonra yeniden deneyin.</string>
+    <string name="short_terms">Kullanım şartları onaylanmamış</string>
+    <string name="navigation_menu">Gezinme menüsü</string>
+    <string name="open_navigation">Gezinme menüsünü aç</string>
+    <string name="reply_done_note">Yanıtlar kendiliğinden okunmaz. Yanıt bitince yalnızca \"Yanıt tamamlandı\" denir; yanıtı listede kendiniz gezersiniz ya da sohbetteki Son yanıtı oku düğmesine basarsınız.</string>
+    <string name="restoring">Yedek geri yükleniyor, lütfen bekleyin.</string>
+    <string name="value_line">%1$s: %2$s</string>
     <string name="app_name">Köprü</string>
     <string name="splash_line1">Semih Uzunoğlu tarafından kodlanmış ve geliştirilmiştir.</string>
     <string name="splash_line2">Ayrıntılı bilgi için Yardım bölümüne bakabilirsiniz.</string>
@@ -33,7 +42,6 @@
     <string name="chat_deleted">Sohbet silindi.</string>
     <string name="close">Kapat</string>
     <string name="cancel">Vazgeç</string>
-    <string name="more_options">Diğer seçenekler</string>
     <string name="chat_options">Sohbet seçenekleri</string>
     <string name="web_search">Web araması</string>
     <string name="context_nearly_full">Bu sohbet, modelin bir seferde okuyabileceği sınıra yaklaştı. Sohbeti özetleyip yeni bir sohbette devam edebilirsiniz.</string>
@@ -60,7 +68,7 @@
     <string name="no_model_title">Model seçilmedi</string>
     <string name="sent_waiting">Gönderildi, yanıt bekleniyor.</string>
     <string name="reply_stopped">Yanıt durduruldu.</string>
-    <string name="reply_ready">Yanıt hazır.</string>
+    <string name="reply_ready">Yanıt tamamlandı.</string>
     <string name="reply_cut">Yanıt yarıda kesildi.</string>
     <string name="files_not_sent_title">Bazı dosyalar gönderilemedi</string>
     <string name="files_not_sent_body">Bu dosyalar, modelin bir seferde okuyabileceği sınırı aşıyordu. İçlerinden seçip ayrı bir mesajla gönderebilirsiniz.</string>
@@ -136,7 +144,6 @@
     <string name="reasoning_medium">Orta</string>
     <string name="reasoning_high">Yüksek</string>
     <string name="reasoning_note">Düşünme seviyesi; Claude, Gemini, ChatGPT, Grok, Groq, Cerebras ve OpenRouter\'daki düşünen modellerde kullanılır. Seviye arttıkça yanıt gecikir ve daha çok token harcanır.</string>
-    <string name="save_advanced">Gelişmiş ayarları kaydet</string>
     <string name="reset_advanced">Varsayılanlara dön</string>
     <string name="advanced_reset_done">Gelişmiş ayarlar varsayılana döndü.</string>
     <string name="ask_before_paid">Ücretsiz modelden ücretli modele geçmeden önce sor</string>
@@ -148,7 +155,7 @@
     <string name="channel_writing">Yazılan yanıtlar</string>
     <string name="channel_done">Biten yanıtlar</string>
     <string name="notify_writing">Yanıt yazılıyor</string>
-    <string name="notify_done">Yanıt hazır</string>
+    <string name="notify_done">Yanıt tamamlandı</string>
     <string name="notify_failed">Yanıt alınamadı</string>
     <string name="high_usage">Bu yanıt için yaklaşık %1$d token gönderildi. Uzun sohbetler ve büyük dosyalar daha çok harcar; sohbeti özetleyip yeni sohbette devam edebilirsiniz.</string>
     <string name="usage_tokens">Girdi %1$d, çıktı %2$d token.</string>
@@ -249,7 +256,7 @@
     <string name="add_custom">Özel sağlayıcı ekle</string>
     <string name="custom_name_hint">Sağlayıcının adı</string>
     <string name="add">Ekle</string>
-    <string name="evren_note">EVREN\'in adresini ve API anahtarını e-Devlet üzerinden açtığınız EVREN panelinde bulabilirsiniz. Adresi aşağıdaki kutuya, anahtarı da anahtar kutusuna yazın.</string>
+    <string name="evren_note">EVREN\'in adresi hazır yazılı gelir. API anahtarını EVREN sitesine e-Devlet ile girip oluşturursunuz; anahtar evren_llm_ ile başlar. Sitede kullanım şartlarını bir kez onaylamanız gerekir, yoksa bağlantı kurulmaz. EVREN panelinde başka bir adres görürseniz adres kutusuna onu yazın.</string>
     <string name="custom_note">OpenAI ile uyumlu çalışan herhangi bir servisi buradan ekleyebilirsiniz. Adres genellikle v1 ile biter.</string>
     <string name="provider_name">Ad</string>
     <string name="address">Adres</string>
@@ -302,7 +309,6 @@
     <string name="instructions_note">Talimat profili, sohbet boyunca modele iletilen metindir; örneğin Kodlama ya da Kısa cevap. Profil seçilmeyen sohbetlerde modele hiçbir talimat gönderilmez.</string>
     <string name="instructions_hint">Örneğin: Kısa ve madde madde yanıt ver.</string>
     <string name="replies">Yanıtlar</string>
-    <string name="auto_read">Yanıt bitince otomatik oku</string>
     <string name="while_writing">Yanıt yazılırken</string>
     <string name="feedback_sound">Hafif ses çal</string>
     <string name="feedback_vibrate">Hafif titret</string>
