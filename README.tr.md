@@ -16,7 +16,7 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 
 ### Sağlayıcılar
 
-- Hazır gelenler: EVREN, OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) ve Cerebras.
+- Hazır gelenler: EVREN (adresi hazır gelir; kullanım şartları onaylanmamışsa bunu açıkça söyler), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) ve Cerebras.
 - Özel sağlayıcılar: OpenAI sohbet API'si biçiminde çalışan istediğiniz kadar servis, kendi ağınızdaki sunucular dahil.
 - Her sağlayıcının kendi adresi ve anahtarı vardır. Anahtarlar, Android Keystore'da tutulan bir anahtarla şifrelenir.
 - Model listeleri servislerden alınır ve içinde arama yapılabilir. Model adı elle de yazılabilir.
@@ -28,7 +28,7 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 ### Sohbet
 
 - Yanıtlar Markdown'dan Android'in kendi öğelerine çevrilir: gerçek başlıklar, listeler, alıntılar, işaretleri okunmayan kalın ve eğik yazı, kendi kutusunda duran ve Kopyala ile Dosya olarak kaydet düğmeleri olan kod parçaları (doğru dosya uzantısıyla), sütun adlarıyla satır satır okunan tablolar.
-- Yanıt yazılırken ekran okuyucu her kelimeyle bölünmez: metin geldikçe hafif bir ses ya da titreşim olur, biten yanıt odağı oynatmadan bir kez okunur.
+- Yanıtlar hiçbir zaman kendiliğinden okunmaz. Yazılırken yalnızca hafif bir ses ya da titreşim olur; bitince odak oynamadan "Yanıt tamamlandı" denir. Yanıtı listede kendiniz gezersiniz ya da Son yanıtı oku düğmesine basarsınız.
 - Her mesajda tek bir Seçenekler düğmesi. Aynı işlemler (kopyalama, paylaşma, sesli okuma, kaydetme, yeniden üretme, düzenleyip yeniden gönderme, silme, bu mesajdan yeni sohbet açma) mesajın her parçasında ekran okuyucunun eylemler menüsünde de yer alır.
 - Sohbet ekranında Son yanıtı oku ve Durdur. Uzun yanıtlar tek bir okumanın parçaları olarak verilir, yarıda kesilmez.
 - Her yanıt ve sohbetin tamamı için token sayısı; servis fiyat yayımlıyorsa tahmini ücret; çok büyük isteklerde uyarı.
@@ -37,7 +37,7 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 - Ekran kilitlendiğinde yanıt ön plan hizmetiyle sürer; bitince bildirim gelir.
 - Sohbetin tamamını Markdown ya da düz metin olarak kaydetme ve paylaşma.
 - Düşünen modellerin düşünme metni kapalı gelen ayrı bir bölümde durur.
-- Türkçe karakterlere takılmayan arama, yeniden adlandırma, sabitleme ve silme özellikli sohbet listesi. Her sohbet kendi modelini hatırlar.
+- Claude, Gemini ve ChatGPT uygulamalarındaki gibi soldan açılan gezinme menüsü: yeni sohbet, Türkçe karakterlere takılmayan arama, sabitlenenler başta sohbet geçmişi, ekran okuyucu eylemleriyle ya da uzun basışla sabitleme, yeniden adlandırma ve silme; altta Ayarlar, Talimat profilleri, Yedekle ve geri yükle, Yardım, Hakkında ve Gizlilik. Menü açıkken arkadaki ekran ekran okuyucudan gizlenir, kapanınca odak menü düğmesine döner. Her sohbet kendi modelini ve gönderilmemiş taslağını hatırlar.
 - Sohbet modelin sınırına yaklaşınca uyarı çıkar; uzun sohbet özetlenip yeni sohbette sürdürülebilir.
 
 ### Dosyalar
@@ -58,14 +58,15 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 - Her düğmenin seçili dilde bir adı vardır. Adsız düğme, özel çizilmiş kontrol ya da web görünümü yoktur.
 - Her ekran açıldığında adını söyler. Uzun sayfalar (Yardım, Hakkında, Gizlilik politikası) tek blok hâlinde değil; başlık, paragraf ve madde olarak ayrı ayrı okunur.
 - Yardım, açılıp kapanan bölümlerden oluşur; ekran okuyucu bölümün açık mı kapalı mı olduğunu söyler.
-- Arayüzdeki her metin dil işaretiyle gelir. Böylece ses motorları Türkçe ve İngilizce için doğru sesi seçer. Yanıtların dili de denetlenir, dil belliyse işaretlenir.
+- Dili telefonun dilinden farklı olan metinler dil işaretiyle gelir. Böylece ses motorları Türkçe ve İngilizce için doğru sesi seçer. Telefonun kendi dilindeki metinlere işaret konmaz, böylece ses her öğede gereksiz yere değişmez. Yanıtların dili de aynı şekilde denetlenir.
 - Yalnızca Android'in standart erişilebilirlik altyapısı kullanılır. Uygulama TalkBack ve aynı altyapıyı kullanan diğer ekran okuyucularla çalışır.
+- Hız: disk, şifreleme, dosya ve Markdown işleri arka planda yapılır; listeler yalnızca değişen satırları yeniden çizer.
 
 ### Dil
 
 - Türkçe ve İngilizce. İlk açılışta sorulur, Ayarlar'dan değiştirilebilir. Değişiklik bütün ekranlara, mesajlara, hata metinlerine ve yardıma hemen uygulanır.
 - Android 13 ve sonrasında uygulama dili telefonun kendi ayarlarından da değiştirilebilir.
-- Modellere gizli talimat gönderilmez. İsteğe bağlı Talimatlarım kutusu boş gelir.
+- Modellere gizli talimat gönderilmez. Talimat profilleri başta boştur.
 
 ### Gizlilik
 

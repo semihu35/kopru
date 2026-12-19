@@ -13,6 +13,12 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -36,6 +42,10 @@ class ModelPickerActivity : BaseActivity() {
     private var provider: ProviderDef? = null
     private var models: List<ModelInfo> = emptyList()
     private var shown: List<ModelInfo> = emptyList()
+    /** Each model with its name and id prepared for searching, made once per list. */
+    private var index: List<Pair<ModelInfo, String>> = emptyList()
+    private var indexOf: List<ModelInfo>? = null
+    private var filterJob: Job? = null
     private lateinit var status: TextView
     private lateinit var search: EditText
     private lateinit var list: RecyclerView
@@ -107,8 +117,13 @@ class ModelPickerActivity : BaseActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) { filter(true) }
         })
-        models = Providers.models(p)
-        if (models.isEmpty()) load(p) else filter(false)
+        Ui.setLabel(status, str(R.string.loading_models))
+        lifecycleScope.launch {
+            val saved = withContext(Dispatchers.Default) { Providers.models(p) }
+            if (provider != p) return@launch
+            models = saved
+            if (models.isEmpty()) load(p) else filter(false)
+        }
     }
 
     private fun load(p: ProviderDef) {
@@ -118,8 +133,7 @@ class ModelPickerActivity : BaseActivity() {
             if (provider != p) return@testProvider
             if (list != null) {
                 models = list
-                filter(false)
-                Ui.announce(status, status.text)
+                filter(announce = true, wait = false)
             } else {
                 val msg = str(R.string.models_failed, Errors.message(err!!))
                 Ui.setLabel(status, msg)
@@ -128,13 +142,27 @@ class ModelPickerActivity : BaseActivity() {
         }
     }
 
-    private fun filter(announce: Boolean) {
+    /** Searching runs in the background and waits for a short pause in typing; OpenRouter alone lists hundreds of models. */
+    private fun filter(announce: Boolean, wait: Boolean = announce) {
+        filterJob?.cancel()
         val q = Text.fold(search.text.toString())
-        shown = if (q.isBlank()) models else models.filter { Text.fold(it.name).contains(q) || Text.fold(it.id).contains(q) }
-        list.adapter?.notifyDataSetChanged()
-        val msg = if (models.isEmpty()) str(R.string.no_models) else resources.getQuantityString(R.plurals.models_count, shown.size, shown.size)
-        Ui.setLabel(status, msg)
-        if (announce) Ui.announce(status, msg)
+        val all = models
+        filterJob = lifecycleScope.launch {
+            if (wait) delay(200)
+            val found = withContext(Dispatchers.Default) {
+                if (indexOf !== all) {
+                    index = all.map { it to (Text.fold(it.name) + "\n" + Text.fold(it.id)) }
+                    indexOf = all
+                }
+                if (q.isBlank()) all else index.filter { it.second.contains(q) }.map { it.first }
+            }
+            shown = found
+            @Suppress("NotifyDataSetChanged")
+            list.adapter?.notifyDataSetChanged()
+            val msg = if (all.isEmpty()) str(R.string.no_models) else resources.getQuantityString(R.plurals.models_count, found.size, found.size)
+            Ui.setLabel(status, msg)
+            if (announce) Ui.announce(status, msg)
+        }
     }
 
     private fun typeModel(p: ProviderDef) {

@@ -26,6 +26,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -175,7 +176,6 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
         val root = Ui.vertical(this)
-        fit(root)
         drawer.addView(root, DrawerLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         // Top bar: menu, chat title, new chat.
@@ -294,7 +294,17 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             setBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface))
             isClickable = true
         }
-        fit(drawerPanel)
+        // Both the chat and the menu need room for the system bars and the keyboard. On older Android
+        // versions only the first child would get them, so the menu layout hands them to both itself.
+        ViewCompat.setOnApplyWindowInsetsListener(drawer) { _, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val pad = dp(12)
+            val bottom = maxOf(bars.bottom, ime.bottom) + pad
+            drawer.getChildAt(0).setPadding(bars.left + pad, bars.top + pad, bars.right + pad, bottom)
+            drawerPanel.setPadding(bars.left + pad, bars.top + pad, pad, bottom)
+            WindowInsetsCompat.CONSUMED
+        }
         val width = minOf(dp(340), resources.displayMetrics.widthPixels - dp(56))
         drawer.addView(drawerPanel, DrawerLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
         drawer.setDrawerTitle(GravityCompat.START, l(R.string.navigation_menu))
@@ -327,7 +337,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         }
         drawerPanel.addView(pair(
             R.string.settings, { openScreen(Intent(this, SettingsActivity::class.java)) },
-            R.string.manage_profiles, { openScreen(Intent(this, ProfilesActivity::class.java)) }
+            R.string.instruction_profiles, { openScreen(Intent(this, ProfilesActivity::class.java)) }
         ))
         drawerPanel.addView(pair(
             R.string.backup_and_restore, { openScreen(Intent(this, BackupActivity::class.java)) },

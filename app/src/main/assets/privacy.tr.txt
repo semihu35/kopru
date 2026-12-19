@@ -25,6 +25,8 @@ Köprü aşağıdaki bilgileri telefonun uygulamaya ayrılan özel alanında sak
 
 Bu bilgiler uygulamayı silene ya da uygulama içinden silene kadar telefonda kalır.
 
+Bir sohbette yazıp göndermediğiniz taslak metin, başka bir sohbete geçtiğinizde yalnızca uygulamanın çalışma belleğinde tutulur. Diske yazılmaz ve uygulama kapanınca silinir.
+
 ## API anahtarlarının korunması
 
 API anahtarları, telefonun Android Keystore adlı güvenli anahtar deposunda üretilen bir anahtarla AES-256 yöntemiyle şifrelenir. Şifreleme anahtarı telefondan dışarı çıkarılamaz. Anahtarlarınız ekranda gösterilmez, yalnızca kayıtlı olup olmadıkları yazar.

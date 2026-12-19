@@ -25,6 +25,8 @@ Köprü keeps the following in the private storage area Android gives the app. O
 
 This information stays on the phone until you delete it in the app or uninstall the app.
 
+When you move to another chat, text you typed but did not send is kept only in the app's working memory. It is not written to storage and is gone when the app closes.
+
 ## How API keys are protected
 
 API keys are encrypted with AES-256, using a key created in Android Keystore, the phone's secure key storage. That key cannot be taken out of the phone. Your keys are never shown on screen; the app only tells you whether a key is saved.

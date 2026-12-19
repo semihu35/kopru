@@ -30,7 +30,7 @@ class ProfilesActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         screenTitle(if (picking) R.string.instruction_profile else R.string.instruction_profiles)
         body = scrollPage().second
-        render()
+        // onResume draws the list, also when coming back from editing.
     }
 
     private fun render() {

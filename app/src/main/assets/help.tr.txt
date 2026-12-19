@@ -11,20 +11,35 @@ Köprü, yapay zekâ servislerine kendi API anahtarınızla bağlanmanızı sağ
 Başlamak için şu sırayı izleyin:
 
 - Kullanmak istediğiniz servisin sitesinden bir API anahtarı alın.
-- Ayarlar'da Sağlayıcılar'ı açın, servisi seçin ve anahtarı API anahtarı kutusuna yazın ya da yapıştırın.
+- Sol üstteki Gezinme menüsünü aç düğmesine basın, Ayarlar'ı açın, oradan Sağlayıcılar'a girin, servisi seçin ve anahtarı API anahtarı kutusuna yazın ya da yapıştırın.
 - Kaydet'e, ardından Bağlantıyı dene'ye basın. Bağlantı başarılı olursa servisin modelleri listelenir.
 - Ayarlar'a dönüp Varsayılan model düğmesinden bir model seçin.
-- Ana ekranda Yeni sohbet'e basın, mesajınızı yazıp Gönder'e basın.
+- Uygulama açıldığında doğrudan yeni bir sohbet ekranı gelir. Mesajınızı yazıp Gönder'e basmanız yeterlidir.
 
 Anahtarı girmeden önce sohbet açabilirsiniz ama mesaj gönderemezsiniz. Böyle bir durumda uygulama sizi sağlayıcılara yönlendirir.
 
-## Ana ekran
+## Ana ekran ve gezinme menüsü
 
-Ana ekranın en üstünde Yeni sohbet düğmesi vardır. Altında Ayarlar, Yardım, Hakkında ve Gizlilik politikası düğmeleri bulunur.
+Köprü açıldığında sohbet ekranı gelir. Claude, Gemini ve ChatGPT uygulamalarında olduğu gibi sohbet geçmişi ve diğer ekranlar soldaki gezinme menüsündedir.
 
-Bunların altındaki arama kutusuna yazdığınızda sohbetler süzülür. Arama, sohbet başlıklarında ve mesajların içinde yapılır. Türkçe karakterlere takılmaz; ş yerine s, ı yerine i yazsanız da sonuç bulunur. Kaç sohbet bulunduğu ekran okuyucuya söylenir.
+Ekranın en üstünde üç öğe vardır:
 
-Aramanın altında sohbet listesi yer alır. Her satırda sohbetin adı ve son kullanıldığı tarih okunur. Sabitlenmiş sohbetler en üstte durur. Satıra çift dokunduğunuzda sohbet açılır. Satırın yanındaki Diğer seçenekler düğmesiyle sohbeti sabitleyebilir, yeniden adlandırabilir ya da silebilirsiniz. Aynı menü satıra uzun basınca da açılır.
+- Gezinme menüsünü aç: Sol üstteki düğme. Menüyü açar.
+- Sohbetin adı: Başlık olarak okunur. Yeni bir sohbette Yeni sohbet yazar.
+- Yeni sohbet: Sağ üstteki düğme. Boş bir sohbet açar. Açık sohbet zaten boşsa aynı sohbette kalırsınız.
+
+Menü açıldığında ekran okuyucu Gezinme menüsü der ve odak menünün ilk öğesine, Yeni sohbet düğmesine gelir. Menü açıkken arkadaki sohbet ekran okuyucudan gizlenir; parmağınızı kaydırdığınızda yalnızca menüde dolaşırsınız. Geri hareketi ya da geri tuşu önce menüyü kapatır. Menü kapanınca odak Gezinme menüsünü aç düğmesine döner. Menüden bir sohbet açtıysanız odak o sohbetin adına gider.
+
+Menüde yukarıdan aşağıya şunlar vardır:
+
+- Yeni sohbet düğmesi.
+- Sohbetlerde ara kutusu: Yazdıkça sohbetler süzülür. Arama, sohbet başlıklarında ve mesajların içinde yapılır. Türkçe karakterlere takılmaz; ş yerine s, ı yerine i yazsanız da sonuç bulunur. Kaç sohbet bulunduğu ekran okuyucuya söylenir.
+- Sohbetler listesi: Her satırda sohbetin adı ve son kullanıldığı tarih okunur. Sabitlenmiş sohbetler en üstte durur ve satırında sabitlendi yazar. O anda açık olan sohbet seçili olarak okunur. Satıra çift dokunduğunuzda sohbet açılır ve menü kapanır.
+- Ayarlar, Talimat profilleri, Yedekle ve geri yükle, Yardım, Hakkında ve Gizlilik politikası düğmeleri.
+
+Bir sohbeti sabitlemek, yeniden adlandırmak ya da silmek için iki yol vardır. Satırdayken ekran okuyucunuzun eylemler menüsünü açıp Sabitle, Yeniden adlandır ya da Sohbeti sil'i seçebilirsiniz. Ya da satıra uzun basarsınız, aynı seçenekler bir pencerede gelir.
+
+Bir sohbette yazıp göndermediğiniz metin ve eklediğiniz dosyalar, başka bir sohbete geçtiğinizde kaybolmaz. O sohbete döndüğünüzde mesaj kutusunda sizi bekler. Bu taslaklar uygulama açık kaldığı sürece saklanır.
 
 ## Sağlayıcılar ve API anahtarları
 
@@ -41,7 +56,7 @@ Sağlayıcılar ekranındaki her düğme, sağlayıcının adını ve durumunu s
 
 Anahtar almak için genel yol şudur: servisin sitesine üye olun, hesap ayarlarında API ya da API keys bölümünü bulun, yeni bir anahtar oluşturup kopyalayın. Bazı servisler ücretsiz kullanım hakkı verir, bazıları bakiye yüklemenizi ister.
 
-- EVREN: Anahtarı ve adresi e-Devlet üzerinden açılan EVREN panelinde bulursunuz. EVREN'in adresi herkese açık yayımlanmadığı için adres kutusu boş gelir. Paneldeki adresi kutuya yazmanız yeterlidir.
+- EVREN: Adres kutusu hazır dolu gelir. Anahtarı EVREN sitesine e-Devlet ile girip oluşturursunuz; EVREN anahtarları evren_llm_ ile başlar. Sitede kullanım şartlarını bir kez onaylamanız gerekir. Onaylamadan bağlanmaya çalışırsanız Köprü size şartları onaylamanızı söyler. EVREN panelinde farklı bir adres görürseniz adres kutusuna onu yazın.
 - OpenRouter: Tek anahtarla yüzlerce modele ulaşırsınız. Adının sonunda free yazan modeller ücretsizdir.
 - Claude: Anahtar Anthropic'in geliştirici konsolundan alınır.
 - Gemini: Anahtar Google AI Studio'dan alınır.
@@ -87,17 +102,19 @@ Bu davranışı istemezseniz Ayarlar'daki Model yanıt vermezse sıradakine geç
 
 ## Sohbet ekranı
 
-Sohbet ekranı açıldığında ekran okuyucu sohbetin adını söyler. Ekrandaki öğeler yukarıdan aşağıya şu sıradadır:
+Sohbet ekranındaki öğeler yukarıdan aşağıya şu sıradadır:
 
+- Gezinme menüsünü aç, sohbetin adı ve Yeni sohbet. Ayrıntısı Ana ekran ve gezinme menüsü bölümünde.
 - Model düğmesi: Sohbetin hangi modelle yürüdüğünü söyler. Basınca model seçme ekranı açılır.
 - Sohbet seçenekleri: Yeniden adlandırma, modeli değiştirme, talimat profili seçme, kullanım bilgisi, özetleyip yeni sohbet açma, sohbeti dosya olarak kaydetme, sohbeti paylaşma ve sohbeti silme buradadır.
 - Web araması anahtarı: Yalnızca web aramasını destekleyen sağlayıcılarda görünür.
+- Henüz hiçbir sağlayıcı hazır değilse burada bir uyarı ve Sağlayıcıları aç düğmesi çıkar.
 - Mesajlar: Sohbetin tamamı. Ayrıntısı Yanıtları okumak bölümünde.
 - Mesaj kutusu.
 - Dosya ekle, Dikte ve Gönder düğmeleri. Yanıt yazılırken Gönder düğmesinin adı Durdur olur.
 - Son yanıtı oku düğmesi.
 
-Mesaj kutusu, siz yazarken ya da yanıt gelirken hiçbir zaman kapanmaz, kilitlenmez ve odağı başka yere kaçmaz. Yanıt beklerken yeni mesajınızı yazmaya devam edebilirsiniz.
+Mesaj kutusu, siz yazarken ya da yanıt gelirken hiçbir zaman kapanmaz, kilitlenmez ve odağı başka yere kaçmaz. Menüden başka bir sohbete geçtiğinizde de aynı kutu kalır, yalnızca içindeki yazı değişir. Bu yüzden klavyenin sesle yazma özelliği kesilmez. Yanıt beklerken yeni mesajınızı yazmaya devam edebilirsiniz.
 
 ## Yanıtları okumak
 
@@ -113,7 +130,7 @@ Yanıtlar tek bir uzun metin olarak gösterilmez. Her paragraf, her liste maddes
 - Alıntılar: Önünde Alıntı sözcüğüyle okunur.
 - Bağlantılar: Ekran okuyucunuzun bağlantılar menüsünden açılabilir.
 
-Ekran okuyucular, metnin dilini bilirse doğru sesle okur. Köprü, arayüzdeki her metne Türkçe ya da İngilizce olduğunu belirten bir işaret koyar. Yanıtların dilini de tahmin edip işaretler. Dil belirsizse yanıta işaret konmaz ve ekran okuyucunuz kendi ayarındaki sesle okur.
+Ekran okuyucular, metnin dilini bilirse doğru sesle okur. Köprü, dili telefonunuzun dilinden farklı olan metinlere Türkçe ya da İngilizce olduğunu belirten bir işaret koyar. Örneğin telefonunuz Türkçeyken uygulamayı İngilizce kullanıyorsanız İngilizce metinler İngilizce sesle okunur. Telefonun kendi dilindeki metinlere işaret konmaz; böylece ses motoru her öğede gereksiz yere ses değiştirmez ve okuma akıcı olur. Yanıtların dilini de tahmin eder ve aynı kuralla işaretler. Dil belirsizse işaret konmaz ve ekran okuyucunuz kendi ayarındaki sesle okur.
 
 Her mesajın sonunda tek bir düğme vardır: yanıtlarda Yanıt seçenekleri, sizin mesajlarınızda Mesaj seçenekleri. Böylece geçmişte gezinirken her mesajda yalnızca bir durak geçersiniz.
 
@@ -133,17 +150,17 @@ Tek bir yanıt için çok büyük miktarda metin gönderildiğinde uygulama sizi
 
 ## Yanıt yazılırken
 
-Yanıt yazılırken ekran okuyucu her yeni kelimeyi okumaya çalışmaz. Bunun yerine birkaç saniyede bir hafif bir ses duyarsınız. Bu sesi Ayarlar'daki Yanıt yazılırken bölümünden titreşimle değiştirebilir ya da tamamen kapatabilirsiniz.
+Yanıt yazılırken ekran okuyucu hiçbir şey okumaz. Bunun yerine birkaç saniyede bir hafif bir ses duyarsınız. Bu sesi Ayarlar'daki Yanıt yazılırken seçeneğinden titreşimle değiştirebilir ya da tamamen kapatabilirsiniz.
 
-Yanıt bitince tamamı bir kez okunur. Okuma odağınızı yerinden oynatmaz. Mesaj kutusunda yazıyorsanız orada kalırsınız. Otomatik okumayı istemezseniz Ayarlar'daki Yanıt bitince otomatik oku anahtarını kapatın. Kapalıyken yalnızca yanıtın hazır olduğu söylenir.
+Yanıt bittiğinde yanıtın kendisi okunmaz. Yalnızca Yanıt tamamlandı denir. Bu söz hangi modeli kullanırsanız kullanın aynıdır. Okuma odağınız yerinden oynamaz; mesaj kutusunda yazıyorsanız orada kalırsınız. Yanıtı mesaj listesinde kendiniz gezerek okursunuz. Böylece ne zaman ve hangi parçayı dinleyeceğinize siz karar verirsiniz.
 
-Son yanıtı oku düğmesi, sohbetteki son yanıtı istediğiniz zaman baştan okutur.
+Yanıtın tamamını tek seferde dinlemek isterseniz Son yanıtı oku düğmesine basın. Bir yanıtın Yanıt seçenekleri menüsündeki Sesli oku da o yanıtı baştan okutur. Çok uzun yanıtlar bu iki yolla da yarıda kesilmeden okunur; uygulama yanıtı paragraf ve cümle sonlarından parçalara böler ve parçaları sırasıyla ekran okuyucuya verir.
+
+Bir hata olursa ya da başka bir modele geçilirse bu durum kısa bir cümleyle söylenir.
 
 Yanıtın yazılmasını Durdur düğmesiyle kesebilirsiniz. O ana kadar gelen kısım saklanır.
 
-Çok uzun yanıtlar da yarıda kesilmeden okunur. Uygulama uzun yanıtı paragraf ve cümle sonlarından parçalara böler ve parçaları tek bir okuma olarak, sırasıyla ekran okuyucuya verir.
-
-Yanıt yazılırken ekranı kilitleyebilir ya da başka bir uygulamaya geçebilirsiniz; yanıt gelmeye devam eder. Bu sırada bildirim alanında yanıtın yazıldığını belirten sessiz bir bildirim durur. Yanıt bittiğinde, sohbet o anda ekranda değilse Yanıt hazır bildirimi gelir. Bildirime dokununca sohbet açılır. Bu bildirimi istemezseniz Ayarlar'daki Yanıt bitince bildirim gönder anahtarını kapatın. Android 13 ve sonrasında uygulama, ilk mesajınızda bildirim izni ister.
+Yanıt yazılırken ekranı kilitleyebilir, başka bir uygulamaya ya da menüden başka bir sohbete geçebilirsiniz; yanıt gelmeye devam eder. Bu sırada bildirim alanında yanıtın yazıldığını belirten sessiz bir bildirim durur. Yanıt bittiğinde, sohbet o anda ekranda değilse Yanıt tamamlandı bildirimi gelir. Bildirime dokununca o sohbet açılır. Bu bildirimi istemezseniz Ayarlar'daki Yanıt bitince bildirim gönder anahtarını kapatın. Android 13 ve sonrasında uygulama, ilk mesajınızda bildirim izni ister.
 
 ## Sesle yazmak
 
@@ -177,7 +194,7 @@ Her modelin bir seferde okuyabileceği metin miktarı sınırlıdır. Köprü bu
 
 Gönderilemeyen dosya olursa bir pencere açılır ve kaç dosyanın sığmadığını söyler. Seç ve gönder düğmesiyle bu dosyalardan istediklerinizi işaretleyip ayrı bir mesajla gönderebilirsiniz. Mesajınızın altında da gönderilmeyen dosyaların sayısı yazar.
 
-Sohbet uzadıkça model her mesajda bütün geçmişi yeniden okur. Sohbet modelin sınırına yaklaştığında ekranın üstünde bir uyarı çıkar ve size söylenir. Özetleyip yeni sohbet aç düğmesi, sohbetin ayrıntılı bir özetini çıkarır ve bu özetle başlayan yeni bir sohbet açar. Eski sohbet silinmez.
+Sohbet uzadıkça model her mesajda bütün geçmişi yeniden okur. Sohbet modelin sınırına yaklaştığında ekranın üstünde bir uyarı çıkar ve size söylenir. Özetleyip yeni sohbet aç düğmesi, sohbetin ayrıntılı bir özetini çıkarır ve bu özetle başlayan yeni bir sohbeti aynı ekranda açar. Eski sohbet silinmez, gezinme menüsünde durur.
 
 ## Düşünme süreci
 
@@ -203,7 +220,7 @@ Son yanıtı beğenmediyseniz Yeniden üret ile aynı mesaja yeni bir yanıt ala
 
 Bu mesajı sil, yalnızca o mesajı sohbetten çıkarır. Sonraki mesajlar yerinde kalır. Silinen mesaj geri getirilemez.
 
-Buradan yeni sohbet aç, sohbetin o mesaja kadarki kısmını yeni bir sohbete kopyalar. Eski sohbet olduğu gibi kalır. Bir konuda farklı bir yöne gitmek istediğinizde işe yarar. Yeni sohbetin adının sonunda dal yazar.
+Buradan yeni sohbet aç, sohbetin o mesaja kadarki kısmını yeni bir sohbete kopyalar. Eski sohbet olduğu gibi kalır. Bir konuda farklı bir yöne gitmek istediğinizde işe yarar. Yeni sohbet aynı ekranda hemen açılır ve adının sonunda dal yazar. Eski sohbete gezinme menüsünden dönebilirsiniz.
 
 Hata veren yanıtların altında Yeniden dene, Teknik ayrıntı ve Modeli değiştir düğmeleri bulunur.
 
@@ -228,7 +245,7 @@ Başka bir uygulamada Paylaş'a basıp Köprü'yü seçebilirsiniz. Paylaştığ
 
 Talimat profili, sohbet boyunca modele iletilen metindir. Örneğin Kodlama adında bir profile "Kodları açıklamalarıyla birlikte ver" yazabilir, Kısa cevap adında bir profile "Kısa ve madde madde yanıt ver" yazabilirsiniz.
 
-Profilleri Ayarlar'daki Talimat profilleri düğmesinden yönetirsiniz. Profil ekle ile ad ve talimat yazıp kaydedersiniz. Her profilin altında Düzenle, Varsayılan yap ve Sil düğmeleri vardır. Varsayılan profil, yeni açılan sohbetlerde kendiliğinden seçilir.
+Profilleri gezinme menüsündeki ya da Ayarlar'daki Talimat profilleri düğmesinden yönetirsiniz. Profil ekle ile ad ve talimat yazıp kaydedersiniz. Her profilin altında Düzenle, Varsayılan yap ve Sil düğmeleri vardır. Varsayılan profil, yeni açılan sohbetlerde kendiliğinden seçilir.
 
 Bir sohbetin profilini Sohbet seçenekleri menüsündeki Talimat profili ile değiştirebilirsiniz. Orada Talimat yok seçeneği de vardır.
 
@@ -238,7 +255,7 @@ Köprü 1.0'da Talimatlarım kutusuna bir şey yazdıysanız, o metin Talimatlar
 
 ## Gelişmiş ayarlar
 
-Ayarlar'daki Gelişmiş ayarlar bölümü kapalı gelir. Başlığa dokununca açılır. Buradaki ayarlar bütün sohbetlerde geçerlidir ve boş bırakıldığında modelin kendi varsayılanı kullanılır.
+Ayarlar'daki Gelişmiş ayarlar bölümü kapalı gelir. Başlığa dokununca açılır. Buradaki ayarlar bütün sohbetlerde geçerlidir. Her ayar bir düğmedir ve düğme ayarın şu anki değerini söyler. Sıcaklık ve yanıt uzunluğu için açılan pencereye sayıyı yazıp Kaydet'e basarsınız. Kutuyu boş bırakırsanız modelin kendi varsayılanı kullanılır.
 
 - Sıcaklık: 0 ile 2 arasında bir sayı. Düşük değer daha tutarlı, yüksek değer daha çeşitli yanıt verir.
 - En fazla yanıt uzunluğu: Bir yanıtın en fazla kaç token olabileceği. Uzun yanıtlar yarıda kesiliyorsa bu sayıyı büyütün ya da boş bırakın.
@@ -254,17 +271,17 @@ Uygulama yeni sürümü kendiliğinden hiçbir zaman denetlemez. Denetim yalnız
 
 ## Dil, tema ve yazı boyutu
 
-Uygulama ilk açılışta dil sorar. Dili sonradan Ayarlar'daki Dil bölümünden değiştirebilirsiniz. Değişiklik hemen uygulanır; düğmeler, mesajlar, hata metinleri ve bu yardım dahil her yer seçtiğiniz dile geçer. Uygulamayı kapatıp açmanız gerekmez. Android 13 ve sonrasında uygulamanın dilini telefonun Ayarlar uygulamasından da değiştirebilirsiniz.
+Uygulama ilk açılışta dil sorar. Dili sonradan Ayarlar'daki Uygulamanın dili düğmesinden değiştirebilirsiniz. Bu düğme şu anki dili söyler; basınca seçeneklerin tek tek okunduğu bir pencere açılır ve seçili olan işaretli okunur. Değişiklik hemen uygulanır; düğmeler, mesajlar, hata metinleri ve bu yardım dahil her yer seçtiğiniz dile geçer. Uygulamayı kapatıp açmanız gerekmez. Android 13 ve sonrasında uygulamanın dilini telefonun Ayarlar uygulamasından da değiştirebilirsiniz.
 
-Tema bölümünden açık, koyu ya da telefonla aynı görünümü seçebilirsiniz. Yazı boyutu bölümü, mesajların ve düğmelerin yazı büyüklüğünü değiştirir.
+Tema düğmesinden açık, koyu ya da telefonla aynı görünümü seçebilirsiniz. Yazı boyutu düğmesi, mesajların ve düğmelerin yazı büyüklüğünü değiştirir. İkisi de aynı türden seçim penceresi açar.
 
 ## Yedekleme ve geri yükleme
 
-Ayarlar'daki Yedek dosyası oluştur düğmesi ayarlarınızı, talimat profillerinizi, sağlayıcı adreslerinizi, yedek model sıranızı ve bütün sohbetlerinizi tek bir dosyaya yazar. Eklenen dosyaların kendisi yedeğe girmez, yalnızca adları kalır.
+Yedekle ve geri yükle ekranına gezinme menüsünden ya da Ayarlar'dan girersiniz. Buradaki Yedek dosyası oluştur düğmesi ayarlarınızı, talimat profillerinizi, sağlayıcı adreslerinizi, yedek model sıranızı ve bütün sohbetlerinizi tek bir dosyaya yazar. Eklenen dosyaların kendisi yedeğe girmez, yalnızca adları kalır.
 
 Yedek oluştururken bir parola yazarsanız dosyanın tamamı, sohbetler ve API anahtarları dahil, bu parolayla şifrelenir. Şifreleme anahtarı parolanızdan türetilir; uygulamada sabit bir anahtar yoktur. Bu yüzden dosyayı ele geçiren biri parola olmadan hiçbir şey okuyamaz. Parolayı unutursanız yedek açılamaz. Parola kutusunu boş bırakırsanız yedek şifresiz olur ve API anahtarları yedeğe hiç girmez.
 
-Yedekten geri yükle düğmesiyle dosyayı seçersiniz. Yedek şifreliyse parola sorulur. Sonra iki seçenek gelir:
+Yedekten geri yükle düğmesiyle dosyayı seçersiniz. Şifreleme ve şifre çözme işlemi birkaç saniye sürebilir; bu sırada ekran donmaz ve işlem bitince size söylenir. Yedek şifreliyse parola sorulur. Sonra iki seçenek gelir:
 
 - Birleştir: Telefondaki sohbetler kalır, yedektekiler eklenir. Aynı sohbet ikisinde de varsa yedekteki hâli geçerli olur.
 - Değiştir: Telefondaki bütün sohbetler silinir, yerine yedektekiler yüklenir. Bu seçenek için ayrıca onay istenir.
@@ -284,13 +301,14 @@ Servislerden gelen hatalar anlaşılır cümlelere çevrilir. Sık görülenler 
 - Model bulunamadı: Servis modelin adını değiştirmiş ya da modeli kaldırmış olabilir. Modelleri yenileyip yeniden seçin.
 - Bu model resim ya da belge okuyamıyor: Resim okuyabilen bir model seçin.
 - Sohbet ya da dosyalar çok uzun: Sohbeti özetleyip yeni sohbette devam edin.
+- EVREN kullanım şartları onaylanmamış: EVREN sitesine e-Devlet ile girip kullanım şartlarını bir kez onaylayın, sonra yeniden deneyin.
 
 Hatanın altındaki Teknik ayrıntı düğmesi, servisin gönderdiği asıl mesajı gösterir. Bu mesaj servisin kendi dilindedir ve çoğunlukla İngilizcedir. Sorunu servisin destek ekibine anlatırken işinize yarar.
 
 ## Sohbetleri yönetmek
 
-Sohbetlere ilk mesajınızın başından otomatik bir ad verilir. Adı ana ekrandaki Diğer seçenekler menüsünden ya da sohbet ekranındaki Sohbet seçenekleri menüsünden değiştirebilirsiniz.
+Sohbetlere ilk mesajınızın başından otomatik bir ad verilir. Adı gezinme menüsündeki sohbet satırının eylemlerinden, satıra uzun basınca açılan pencereden ya da sohbet ekranındaki Sohbet seçenekleri menüsünden değiştirebilirsiniz.
 
-Sık kullandığınız sohbetleri sabitleyerek listenin en üstünde tutabilirsiniz. Silinen sohbetler geri getirilemez. Ayarlar'daki Tüm sohbetleri sil düğmesi bütün sohbetleri ve ekli dosyaları telefondan siler.
+Sık kullandığınız sohbetleri sabitleyerek listenin en üstünde tutabilirsiniz. Silinen sohbetler geri getirilemez. Açık olan sohbeti silerseniz yerine boş bir sohbet açılır. Ayarlar'daki Tüm sohbetleri sil düğmesi bütün sohbetleri ve ekli dosyaları telefondan siler.
 
 Her sohbet kendi modelini hatırlar. Bir sohbette modeli değiştirmeniz diğer sohbetleri etkilemez.

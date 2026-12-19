@@ -22,12 +22,14 @@ object Feedback {
         last = 0L
     }
 
+    @Synchronized
     fun stopWriting() {
         active = false
         try { tone?.release() } catch (e: Exception) { }
         tone = null
     }
 
+    @Synchronized
     fun pulse() {
         if (!active) return
         val now = System.currentTimeMillis()
