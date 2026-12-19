@@ -14,7 +14,7 @@ class LanguageActivity : BaseActivity() {
             return
         }
         // Both languages on purpose: the user has not picked one yet.
-        title = "Dil seçimi, Language"
+        title = android.text.SpannableStringBuilder(Text.span("Dil seçimi", "tr")).append(", ").append(Text.span("Language", "en"))
         val (_, body) = scrollPage()
         body.addView(Ui.heading(this, Text.span("Dil seçin", "tr"), 1).apply { text = Text.span("Dil seçin", "tr") })
         body.addView(Ui.text(this, "").apply { text = Text.span("Uygulama hangi dilde olsun? Sonra Ayarlar'dan değiştirebilirsiniz.", "tr") })

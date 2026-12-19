@@ -83,6 +83,5 @@ class TextPageActivity : BaseActivity() {
             if (i == 0 && b.startsWith("# ")) body.addView(Ui.heading(this, b.removePrefix("# ").trim(), 1))
             else addBlock(this, body, b)
         }
-        if (page == "about") body.addView(Ui.text(this, str(R.string.version_line, BuildConfig.VERSION_NAME), 15f))
     }
 }

@@ -777,7 +777,7 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 Ui.copy(c, codeText); Ui.announce(input, str(R.string.code_copied))
             })
             row.addView(Ui.smallButton(c, str(R.string.save_code, label)) {
-                val name = if (Markdown.extension(lang) == "Dockerfile") "Dockerfile" else "kod." + Markdown.extension(lang)
+                val name = if (Markdown.extension(lang) == "Dockerfile") "Dockerfile" else str(R.string.code_file_name) + "." + Markdown.extension(lang)
                 saveAs(name, codeText)
             })
             box.addView(row)

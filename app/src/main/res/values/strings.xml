@@ -102,6 +102,7 @@
     <string name="code_generic">code</string>
     <string name="copy_code">Copy %1$s</string>
     <string name="save_code">Save %1$s as a file</string>
+    <string name="code_file_name">code</string>
     <string name="code_copied">Code copied.</string>
     <string name="thinking_section">Thinking</string>
     <string name="thinking_now">The model is thinking.</string>
