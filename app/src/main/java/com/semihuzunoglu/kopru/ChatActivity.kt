@@ -131,6 +131,12 @@ class ChatActivity : BaseActivity(), Generator.Listener {
 
     private val notifyPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    // Once EVREN's terms are accepted, the failed reply is asked for again.
+    private val openTerms = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) retryLast()
+        else input.announce("Kullanım koşulları kabul edilmedi. Yanıtın altındaki Kullanım koşullarını aç düğmesiyle yeniden açabilirsiniz.")
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = savedInstanceState?.getString(STATE_CHAT) ?: intent.getStringExtra(EXTRA_ID)
@@ -685,6 +691,10 @@ class ChatActivity : BaseActivity(), Generator.Listener {
         updateSend()
         updateModel()
         rebuild(scrollToEnd = true)
+        // EVREN refused because its terms are not accepted yet: the terms page opens at once.
+        if (reply != null && reply.state == "error" && reply.errorKind == ErrKind.TERMS.name && resumed) {
+            reply.model?.provider?.let { openTerms.launch(TermsActivity.intent(this, it)); return }
+        }
         // The reply itself is never read out. The user moves through it, or uses Sesli oku.
         input.announce(
             when {
@@ -965,6 +975,24 @@ class ChatActivity : BaseActivity(), Generator.Listener {
                 focus(titleView)
             }
         }
+    }
+
+    /** Asks again for a reply that failed; only the chat's last reply can be retried. */
+    private fun retry(m: Message) {
+        when {
+            Generator.runningChat != null -> input.announce("Bir yanıt hâlâ yazılıyor. Bitmesini bekleyin.")
+            chat.messages.lastOrNull() !== m -> input.announce("Yalnızca sohbetteki son yanıt yeniden denenebilir.")
+            else -> {
+                chat.messages.remove(m)
+                ChatStore.save(chat)
+                startReply()
+            }
+        }
+    }
+
+    private fun retryLast() {
+        val m = chat.messages.lastOrNull() ?: return
+        if (!m.isUser && m.state == "error") retry(m)
     }
 
     // ---------- the message list ----------
@@ -1313,16 +1341,12 @@ class ChatActivity : BaseActivity(), Generator.Listener {
             val m = it.msg!!
             box.addView(makeText(it.text, 16f))
             box.addV(makeButton("Yeniden dene") {
-                when {
-                    Generator.runningChat != null -> input.announce("Bir yanıt hâlâ yazılıyor. Bitmesini bekleyin.")
-                    chat.messages.lastOrNull() !== m -> input.announce("Yalnızca sohbetteki son yanıt yeniden denenebilir.")
-                    else -> {
-                        chat.messages.remove(m)
-                        ChatStore.save(chat)
-                        startReply()
-                    }
-                }
+                retry(m)
             }, 6)
+            val termsOf = m.model?.provider
+            if (m.errorKind == ErrKind.TERMS.name && termsOf != null) box.addV(makeButton("Kullanım koşullarını aç") {
+                openTerms.launch(TermsActivity.intent(this@ChatActivity, termsOf))
+            }, 4)
             if (m.errorDetail.isNotBlank()) box.addV(makeButton("Teknik ayrıntı") {
                 AlertDialog.Builder(this@ChatActivity).setTitle("Teknik ayrıntı").setMessage(m.errorDetail)
                     .setPositiveButton("Kopyala") { _, _ -> copyText(m.errorDetail); say("Kopyalandı.") }

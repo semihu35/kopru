@@ -6,6 +6,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.View
+import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +51,15 @@ class ModelPickerActivity : BaseActivity() {
     private lateinit var status: TextView
     private var token = 0
     private val typed = Runnable { filter(true) }
+    private var termsButton: Button? = null
+
+    // After the terms are accepted, the models are loaded again.
+    private val openTerms = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            termsButton?.visibility = View.GONE
+            provider?.let { load(it) }
+        } else if (::status.isInitialized) status.announce(status.text)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,6 +110,10 @@ class ModelPickerActivity : BaseActivity() {
         box.addV(buttonRow(makeButton("Modelleri yenile") { load(p) }, makeButton("Model adını elle yaz") { typeModel(p) }), 6)
         status = makeText("Modeller yükleniyor.", 15f)
         box.addV(status, 6)
+        termsButton = makeButton("Kullanım koşullarını aç") { openTerms.launch(TermsActivity.intent(this, p.id)) }.also {
+            it.visibility = View.GONE
+            box.addV(it, 6)
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -128,12 +143,16 @@ class ModelPickerActivity : BaseActivity() {
         Generator.testProvider(p) { list, err ->
             if (isDestroyed) return@testProvider
             if (list != null) {
+                termsButton?.visibility = View.GONE
                 setModels(list)
                 filter(true)
             } else {
                 val msg = "Modeller alınamadı. " + Errors.message(err!!)
                 status.text = msg
-                status.announce(msg)
+                if (TermsActivity.needed(err)) {
+                    termsButton?.visibility = View.VISIBLE
+                    openTerms.launch(TermsActivity.intent(this, p.id))
+                } else status.announce(msg)
             }
         }
     }

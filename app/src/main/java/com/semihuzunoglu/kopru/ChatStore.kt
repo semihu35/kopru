@@ -40,6 +40,8 @@ class Message(
     /** "ok", "error", "stopped", "summary" (a user message that carries the summary of an earlier chat) */
     var state: String = "ok",
     var errorDetail: String = "",
+    /** The kind of error, e.g. TERMS; empty when there was none. */
+    var errorKind: String = "",
     val time: Long = System.currentTimeMillis(),
     var inTokens: Int = 0,
     var outTokens: Int = 0,
@@ -52,7 +54,7 @@ class Message(
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id); put("role", role); put("text", text); put("thinking", thinking)
-        put("model", model?.encode() ?: ""); put("state", state); put("error", errorDetail); put("time", time)
+        put("model", model?.encode() ?: ""); put("state", state); put("error", errorDetail); put("ekind", errorKind); put("time", time)
         put("files", JSONArray(files.map { it.toJson() }))
         put("in", inTokens); put("out", outTokens); put("cost", cost); put("est", estimated)
     }
@@ -64,7 +66,7 @@ class Message(
                 o.optString("id"), o.optString("role"), o.optString("text"),
                 (0 until fa.length()).map { Attachment.from(fa.getJSONObject(it)) }.toMutableList(),
                 o.optString("thinking"), ModelRef.parse(o.optString("model")), o.optString("state", "ok"),
-                o.optString("error"), o.optLong("time"), o.optInt("in"), o.optInt("out"),
+                o.optString("error"), o.optString("ekind"), o.optLong("time"), o.optInt("in"), o.optInt("out"),
                 o.optDouble("cost", -1.0), o.optBoolean("est")
             )
         }

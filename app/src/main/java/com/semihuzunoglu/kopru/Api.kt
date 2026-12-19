@@ -21,7 +21,7 @@ class ApiException(val kind: ErrKind, val code: Int = 0, val raw: String = "") :
     /** Errors where trying another model makes sense. */
     val canFallback get() = kind in setOf(
         ErrKind.KEY, ErrKind.BALANCE, ErrKind.NOT_FOUND, ErrKind.LIMIT, ErrKind.BUSY, ErrKind.TIMEOUT,
-        ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST, ErrKind.PARAM, ErrKind.TERMS
+        ErrKind.IMAGE, ErrKind.UNKNOWN, ErrKind.BAD_REQUEST, ErrKind.PARAM
     )
 }
 
@@ -449,6 +449,42 @@ object Api {
                 if (part.optBoolean("thought")) sink.onThinking(t) else sink.onText(t)
             }
             true
+        }
+    }
+
+    // ---------- EVREN terms ----------
+
+    class Terms(val version: Int, val content: String)
+
+    /**
+     * EVREN answers every request with 403 terms_not_accepted until its terms of use are accepted
+     * once with the API key itself. Accepting on the website does not count. This reads the
+     * current terms and their version number.
+     */
+    fun termsText(p: ProviderDef): Terms {
+        val base = Providers.url(p)
+        if (base.isEmpty()) throw ApiException(ErrKind.NO_ADDRESS)
+        val o = try {
+            JSONObject(get("$base/terms/text", openAiHeaders(p, Providers.key(p) ?: "")))
+        } catch (e: org.json.JSONException) {
+            throw ApiException(ErrKind.UNKNOWN, 0, "terms: " + e.message)
+        }
+        val version = if (o.has("version")) o.optInt("version", -1) else -1
+        val content = o.optString("content")
+        if (version < 0 || content.isBlank()) throw ApiException(ErrKind.UNKNOWN, 0, "terms: " + o.toString().take(300))
+        return Terms(version, content)
+    }
+
+    /** Accepts the terms version that was shown to the user. */
+    fun acceptTerms(p: ProviderDef, version: Int) {
+        val base = Providers.url(p)
+        if (base.isEmpty()) throw ApiException(ErrKind.NO_ADDRESS)
+        val b = Request.Builder().url(safeUrl("$base/terms/accept"))
+            .post(JSONObject().put("version", version).toString().toRequestBody(json))
+        openAiHeaders(p, Providers.key(p) ?: "").forEach { (k, v) -> b.header(k, v) }
+        execute(b.build(), null).use { resp ->
+            val body = resp.body?.string() ?: ""
+            if (!resp.isSuccessful) throw httpError(resp.code, body)
         }
     }
 

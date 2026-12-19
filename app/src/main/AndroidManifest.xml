@@ -68,6 +68,7 @@
         <activity android:name=".BackupActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".TextActivity" android:exported="false" />
+        <activity android:name=".TermsActivity" android:exported="false" />
 
         <service
             android:name=".ReplyService"

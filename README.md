@@ -14,7 +14,7 @@ Gereksinim: Android 8.0 (API 26) ya da daha yenisi.
 
 ### Sağlayıcılar
 
-- Hazır gelenler: EVREN (adresi hazır gelir; kullanım şartları onaylanmamışsa bunu açıkça söyler), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) ve Cerebras.
+- Hazır gelenler: EVREN (adresi hazır gelir; EVREN'in anahtarla bir kez istediği kullanım koşulları onayı uygulamanın içinden okunup verilir), OpenRouter, Claude (Anthropic), Gemini (Google), ChatGPT (OpenAI), DeepSeek, Mistral, Groq, Grok (xAI) ve Cerebras.
 - Özel sağlayıcılar: OpenAI sohbet API'si biçiminde çalışan istediğiniz kadar servis.
 - Ollama ya da LM Studio gibi ev ağınızdaki sunuculara şifresiz http ile bağlanma. İnternetteki adreslere şifresiz bağlanılmaz.
 - Her sağlayıcının kendi adresi ve anahtarı vardır. Anahtarlar, Android Keystore'da tutulan bir anahtarla şifrelenir.
